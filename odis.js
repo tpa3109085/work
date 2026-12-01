@@ -1,7 +1,7 @@
 import {documentDeadline,urgentDocuments,warningSignature,taipeiDayNumber} from './odis-deadlines.js?v=20261127-entry-repair3';
 import {Cloud} from './api.js?v=20261127-entry-repair3';
 import config from './config.js?v=20261127-entry-repair3';
-import {ODIS_KEYS,documentKey,documentMatchesOwner} from './odis-protocol.js?v=20261127-entry-repair3';
+import {ODIS_KEYS,documentKey,documentMatchesOwner} from './odis-protocol.js?v=20261201-odis-progress1';
 /* ODIS: PIN-only local reader; no scheduled fetching or push. */
 const root=document.getElementById('odisRoot'),local=['127.0.0.1','localhost'].includes(location.hostname);
 let listing=null,busy=false,selectedCategory=null,listVisible=false,renderedDay=null,lastWarningSignature='';
@@ -27,10 +27,81 @@ function renderList(){
  const cards=el('div',undefined,'odis-category-cards');cards.setAttribute('aria-label','公文分類');
  CATEGORIES.forEach((label,category)=>{const card=el('button',undefined,'odis-category-card'+(selectedCategory===category?' is-active':''));card.type='button';card.dataset.category=String(category);card.setAttribute('aria-pressed',String(selectedCategory===category));card.append(el('span',label),el('strong',String(items.filter(i=>i.category===category).length)),el('small','件'));card.addEventListener('click',()=>{selectedCategory=category;renderList();});cards.append(card);});panel.append(cards,el('h3',CATEGORIES[selectedCategory]));
  const selected=items.filter(i=>i.category===selectedCategory);if(!selected.length)panel.append(el('p','此類目前沒有公文。','odis-empty'));
- const list=el('ul',undefined,'odis-list');for(const item of selected){const row=el('li',undefined,'odis-item'),button=el('button');button.type='button';button.append(el('div',item.status+' · '+item.doc_no,'odis-docno'),el('div',item.subject||'（無主旨）','odis-subject'),el('div',(item.date_label||'日期')+'：'+(item.date||'—'),'odis-date'));const due=documentDeadline(item);if(due&&due.days>=0&&due.days<=3)button.append(el('span',due.label,'odis-due-badge'+(due.days===0?' is-today':'')));button.addEventListener('click',()=>openDoc(item));row.append(button);list.append(row);}panel.append(list);root.append(panel);renderDeadlineWarnings(items);
+ const list=el('ul',undefined,'odis-list');
+ for(const item of selected){
+  const row=el('li',undefined,'odis-item'),button=el('button');button.type='button';
+  button.append(el('div',item.status+' · '+item.doc_no,'odis-docno'),el('div',item.subject||'（無主旨）','odis-subject'));
+  const progress=item.progress||{},summary=el('div',undefined,'odis-progress-summary');
+  summary.append(el('strong',progress.status||'進度待更新','odis-progress-badge'));
+  if(progress.unit||progress.person)summary.append(el('span',[progress.unit,progress.person].filter(Boolean).join(' · ')));
+  if(progress.updated_at)summary.append(el('span','最新處理 '+progress.updated_at));
+  button.append(summary,el('div',(item.date_label||'日期')+'：'+(item.date||'—'),'odis-date'),el('span','查看進度、簽稿與原文','odis-open-hint'));
+  const due=documentDeadline(item);if(due&&due.days>=0&&due.days<=3)button.append(el('span',due.label,'odis-due-badge'+(due.days===0?' is-today':'')));
+  button.addEventListener('click',()=>openDoc(item));row.append(button);list.append(row);
+ }
+ panel.append(list);if(listing.partial)panel.append(el('p','目前顯示來源分頁的部分公文。','odis-hint'));root.append(panel);renderDeadlineWarnings(items);
 }
-async function openDoc(item,force=false){if(busy)return;if(deadlineDialog.open)deadlineDialog.close();listVisible=false;busy=true;const panel=el('section',undefined,'odis-panel'),back=el('button','返回公文清單');back.type='button';back.addEventListener('click',()=>{if(!busy)renderList();});root.replaceChildren();root.append(panel);const renew=el('button','更新簽稿正文');renew.type='button';renew.addEventListener('click',()=>openDoc(item,true));panel.append(back,renew,el('h2',item.subject),el('p','正在讀取公文內容…'));
- try{const data=local?await request('./api/odis/doc/'+encodeURIComponent(item.key)):await remoteDocument(item.key,force);panel.lastChild.remove();if(!data.ok)throw Error(data.error||'無法讀取公文');panel.append(el('p',data.doc_no+' · '+(data.date_label||'日期')+' '+(data.date||'—')),el('p',(data.content_source||'紙筆欄簽稿正文')+(data.pages?' · '+data.pages+' 頁':''),'odis-hint'),el('pre',data.content,'odis-doc-body'));if(data.truncated)panel.append(el('p','內容超出顯示上限。')); }catch(e){panel.append(el('p',e.message));}finally{busy=false;}}
+function renderProgress(parent,data){
+ const progress=data.progress||{},summary=el('section',undefined,'odis-current-progress');
+ summary.append(el('h3','最新進度'),el('strong',progress.status||'進度待確認','odis-progress-badge'));
+ const fields=el('dl',undefined,'odis-progress-fields');
+ for(const [label,value] of [['目前單位',progress.unit],['目前人員',progress.person],['最新處理',progress.last_action],['處理時間',progress.updated_at],['結案方式',progress.method]]){
+  if(value)fields.append(el('dt',label),el('dd',value));
+ }
+ summary.append(fields,el('p','來源核對時間 '+stamp(progress.checked_at||data.fetched_at),'odis-hint'));parent.append(summary);
+ if(data.progress_error)parent.append(el('p',data.progress_error,'odis-error'));
+ const history=progress.history||[];
+ if(!history.length){parent.append(el('p','來源尚無可顯示的處理歷程。','odis-empty'));return;}
+ const list=el('ol',undefined,'odis-timeline');
+ for(const entry of history){
+  const row=el('li');row.append(el('strong',entry.action||'處理紀錄'),el('time',entry.at),el('p',[entry.unit,entry.title,entry.person].filter(Boolean).join(' · ')));
+  if(entry.note)row.append(el('p',entry.note,'odis-history-note'));list.append(row);
+ }
+ parent.append(el('h3','處理歷程'),list);
+}
+
+function renderDocumentTab(parent,data,tab){
+ parent.replaceChildren();
+ if(tab==='progress'){renderProgress(parent,data);return;}
+ if(tab==='opinions'){
+  parent.append(el('h3','批核意見'));
+  const opinions=data.progress?.opinions||[];
+  if(data.progress?.opinions_error)parent.append(el('p',data.progress.opinions_error,'odis-error'));
+  if(!opinions.length){parent.append(el('p','來源尚無可顯示的批核意見。','odis-empty'));return;}
+  for(const entry of opinions){const section=el('section',undefined,'odis-opinion');section.append(el('h4',[entry.title,entry.person].filter(Boolean).join(' ')),el('p',[entry.at,entry.type,entry.draft].filter(Boolean).join(' · '),'odis-hint'),el('pre',entry.content||'（未填寫意見）','odis-doc-body'));parent.append(section);}return;
+ }
+ const section=data.contents?.[tab];parent.append(el('h3',tab==='draft'?'簽稿正文':'來文原文'));
+ if(!section?.ok){parent.append(el('p',section?.error||'此項內容尚未讀取，請按「更新進度與內容」。','odis-content-message'));return;}
+ parent.append(el('p',section.content_source+(section.pages?' · '+section.pages+' 頁':''),'odis-hint'),el('pre',section.content,'odis-doc-body'));
+ if(section.truncated)parent.append(el('p','內容超出顯示上限。','odis-hint'));
+}
+
+async function openDoc(item,force=false){
+ if(busy)return;if(deadlineDialog.open)deadlineDialog.close();listVisible=false;busy=true;
+ const panel=el('section',undefined,'odis-panel'),back=el('button','返回公文清單'),renew=el('button','更新進度與內容');
+ back.type='button';renew.type='button';back.disabled=true;renew.disabled=true;
+ back.addEventListener('click',()=>{if(!busy)renderList();});renew.addEventListener('click',()=>openDoc(item,true));
+ const loading=el('p','正在核對最新進度，讀取簽稿與原文…','odis-loading');loading.setAttribute('role','status');
+ panel.append(back,renew,el('h2',item.subject),loading);root.replaceChildren(panel);
+ try{
+  const data=local?await request('./api/odis/doc/'+encodeURIComponent(item.key)):await remoteDocument(item.key,force);
+  if(!data.ok)throw Error(data.error||'無法讀取公文');
+  if(data.progress)item.progress=data.progress;
+  panel.append(el('p',data.doc_no+' · '+(data.date_label||'日期')+' '+(data.date||'—'),'odis-hint'));
+  if(data.cached)panel.append(el('p','目前顯示已同步資料，最新來源尚未連線。','odis-content-message'));
+  const current=el('div',undefined,'odis-reading-progress'),progress=data.progress||{};
+  current.append(el('strong',progress.status||'進度待確認','odis-progress-badge'),el('span',[progress.unit,progress.person].filter(Boolean).join(' · ')));
+  if(progress.updated_at)current.append(el('span','最新處理 '+progress.updated_at));panel.append(current);
+  const tabs=el('div',undefined,'odis-document-tabs'),content=el('section',undefined,'odis-document-content');
+  tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','公文進度與內容');content.id='odisDocumentContent';content.setAttribute('role','tabpanel');
+  for(const [key,label] of [['progress','最新進度'],['draft','簽稿正文'],['original','來文原文'],['opinions','批核意見']]){
+   const button=el('button',label);button.type='button';button.id='odisTab-'+key;button.dataset.tab=key;button.setAttribute('role','tab');button.setAttribute('aria-controls',content.id);
+   button.addEventListener('click',()=>{for(const control of tabs.children)control.setAttribute('aria-selected',String(control===button));current.hidden=key==='progress';content.setAttribute('aria-labelledby',button.id);renderDocumentTab(content,data,key);});tabs.append(button);
+  }
+  panel.append(tabs,content);tabs.firstChild.click();
+ }catch(error){const message=el('p',error.message,'odis-error');message.setAttribute('role','alert');panel.append(message);}
+ finally{loading.remove();busy=false;back.disabled=false;renew.disabled=false;}
+}
 document.getElementById('odisRefresh').addEventListener('click',async()=>{if(!listing||busy)return;busy=true;try{const data=local?await request('./api/odis?refresh=1'):await remoteList();if(!data.ok)throw Error(data.error||'重新讀取失敗');listing=data;renderList();}catch(e){prompt(e.message);}finally{busy=false;}});
 function clock(){document.getElementById('odisClock').textContent=new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});if(listing&&listVisible&&!document.hidden&&!busy&&renderedDay!==taipeiDayNumber())renderList();}clock();setInterval(clock,30000);prompt();
 
@@ -60,7 +131,13 @@ async function remoteRequest(command,key){
  }throw Error('等候本機回覆逾時，請稍後手動重試。');}finally{status.textContent='';}
 }
 async function remoteList(){await remoteRequest('list');const data=await readRecord(ODIS_KEYS.list);if(!data)throw Error('尚未收到公文清單');return data;}
-async function remoteDocument(key,force=false){const owner=listing?.owner,record=await documentKey(key),cached=await readRecord(record);if(!force&&documentMatchesOwner(cached,owner))return cached;await remoteRequest('document',key);const data=await readRecord(record);if(listing?.owner!==owner||!documentMatchesOwner(data,owner))throw Error('公文查看人已變更或內容尚未同步，請重新讀取清單及正文。');return data;}
+async function remoteDocument(key,force=false){
+ const owner=listing?.owner,record=await documentKey(key),cached=await readRecord(record);
+ try{await remoteRequest('document',key);}
+ catch(error){if(!force&&listing?.owner===owner&&documentMatchesOwner(cached,owner))return {...cached,cached:true};throw error;}
+ const data=await readRecord(record);
+ if(listing?.owner!==owner||!documentMatchesOwner(data,owner))throw Error('公文查看人已變更或內容尚未同步，請重新讀取清單及正文。');return data;
+}
 window.addEventListener('storage',event=>{if(cloud&&event.key===cloud.storageKey){listing=null;recordCache.clear();prompt();}});
 if(cloud?.session())readRecord(ODIS_KEYS.list).then(data=>{if(data){listing=data;renderList();}}).catch(error=>prompt(error.message));
 

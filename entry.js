@@ -8,7 +8,7 @@ if (view === 'duty' || location.hash === '#firemisSection') {
 } else if (view === 'calendar') {
   await import(`./duty-calendar.js?v=${VERSION}`);
 } else if (view === 'odis') {
-  location.replace(`./odis.html?v=${VERSION}`);
+  location.replace('./odis.html?v=20261201-odis-progress1');
 } else if (view === 'todos') {
   document.body.className = 'todos-page';
   await import(`./app.js?v=${VERSION}`);
