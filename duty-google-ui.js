@@ -1,9 +1,4 @@
-import config from './config.js?v=20261202-duty-google1';
-import {DutyGoogleCalendar,dutyGoogleEvents,validGoogleClientId,GOOGLE_DUTY_SCOPES} from './duty-google.js?v=20261202-duty-google1';
-
-const CLIENT_KEY='messagecontrol-google-duty-client-v1';
-const CALENDAR_KEY='messagecontrol-google-duty-calendar-v1';
-let identityScript=null;
+import {GOOGLE_CALENDAR_URL,dutyGoogleEvents,googleDraftUrl,dutyCalendarFile} from './duty-google.js?v=20261202-duty-google-link1';
 
 function element(tag,text,className) {
   const node=document.createElement(tag);
@@ -12,130 +7,56 @@ function element(tag,text,className) {
   return node;
 }
 
-function saved(key) {try{return localStorage.getItem(key)||'';}catch{return '';}}
-function remember(key,value) {try{localStorage.setItem(key,value);}catch{}}
-
-function loadIdentity() {
-  if (globalThis.google?.accounts?.oauth2) return Promise.resolve();
-  if (identityScript) return identityScript;
-  identityScript=new Promise((resolve,reject)=>{
-    const script=document.createElement('script');
-    const timer=setTimeout(fail,15000);
-    function fail(){clearTimeout(timer);script.remove();identityScript=null;reject(Error('Google 登入服務暫時無法載入，請檢查網路後重試。'));}
-    script.src='https://accounts.google.com/gsi/client';script.async=true;
-    script.onload=()=>{clearTimeout(timer);if(globalThis.google?.accounts?.oauth2)resolve();else fail();};
-    script.onerror=fail;document.head.append(script);
-  });
-  return identityScript;
+function externalLink(text,url,className) {
+  const link=element('a',text,className);
+  link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+  return link;
 }
 
 export function installDutyGoogle(getSnapshot) {
-  const service=new DutyGoogleCalendar();
-  const launch=element('button','登記本月到 Google 日曆','primary');
-  launch.type='button';launch.id='dutyGoogleOpen';
-  document.querySelector('.calendar .bar').append(launch);
-  const dialog=element('dialog',undefined,'duty-google-dialog');dialog.id='dutyGoogleDialog';
-  dialog.setAttribute('aria-labelledby','dutyGoogleTitle');
-  const title=element('h2','登記本月勤休');title.id='dutyGoogleTitle';
+  const direct=externalLink('開啟 Google 日曆',GOOGLE_CALENDAR_URL,'duty-google-direct');direct.id='dutyGoogleLink';
+  const launch=element('button','帶入勤休資料');launch.type='button';launch.id='dutyGoogleOpen';
+  document.querySelector('.calendar .bar').append(direct,launch);
+  const dialog=element('dialog',undefined,'duty-google-dialog');dialog.id='dutyGoogleDialog';dialog.setAttribute('aria-labelledby','dutyGoogleTitle');
+  const title=element('h2','帶入 Google 日曆');title.id='dutyGoogleTitle';
   const summary=element('p',undefined,'duty-google-summary');summary.id='dutyGoogleSummary';
-  const note=element('p','每一天建立一筆全天行程，帶入勤休類型、計入工時與備註。','muted');
-  const status=element('p');status.id='dutyGoogleStatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
-  const connect=element('button','登入 Google 並選擇日曆','primary');connect.type='button';connect.id='dutyGoogleConnect';
-  const label=element('label','要登記到哪個日曆');
-  const select=element('select');select.id='dutyGoogleCalendar';label.append(select);
-  const count=element('p',undefined,'muted');count.id='dutyGoogleCount';
-  const register=element('button','登記本月勤休','primary');register.type='button';register.id='dutyGoogleRegister';
-  const close=element('button','關閉');close.type='button';
-  const actions=element('div',undefined,'actions');actions.append(register,close);
-  const setup=element('details',undefined,'duty-google-setup');
-  setup.append(element('summary','首次連線設定'));
-  const clientLabel=element('label','Google OAuth 用戶端 ID');
-  const client=element('input');client.type='text';client.autocomplete='off';client.placeholder='…apps.googleusercontent.com';client.id='dutyGoogleClient';
-  client.value=config.googleCalendarClientId||saved(CLIENT_KEY);clientLabel.append(client);
-  const saveClient=element('button','套用連線設定');saveClient.type='button';
-  setup.append(element('p','由工作平台管理者完成 Google Calendar API 與 OAuth 網頁用戶端設定後，填入用戶端 ID。'),clientLabel,saveClient);
-  dialog.append(title,summary,note,connect,label,count,status,actions,setup);document.body.append(dialog);
-  let busy=false,ready=false,calendars=[];
+  const instruction=element('p','帶入單日勤休後，登入 Google 日曆，選擇要加入的日曆並儲存。','muted');
+  const label=element('label','選擇勤休日期'),select=element('select');select.id='dutyGoogleDate';label.append(select);
+  const draft=externalLink('帶入這一天',GOOGLE_CALENDAR_URL,'duty-google-direct');draft.id='dutyGoogleDraft';
+  const status=element('p');status.id='dutyGoogleStatus';status.setAttribute('role','status');
+  const month=element('details',undefined,'duty-google-setup');month.append(element('summary','整月逐日匯入（電腦版）'));
+  const download=element('a','下載本月勤休 ICS','duty-google-download');download.id='dutyGoogleDownload';
+  month.append(element('p','下載後，在電腦版 Google 日曆的「設定／匯入及匯出」選取檔案，選擇日曆並匯入。'),download,
+    externalLink('Google 日曆匯入說明','https://support.google.com/calendar/answer/37118?hl=zh-Hant','duty-google-help'));
+  const close=element('button','關閉');close.type='button';close.addEventListener('click',()=>dialog.close());
+  const actions=element('div',undefined,'actions');actions.append(draft,close);
+  dialog.append(title,summary,instruction,label,status,actions,month);document.body.append(dialog);
+  let events=[],downloadUrl='',preparing=false;
 
-  function resetCalendars() {
-    calendars=[];select.replaceChildren(new Option('請先登入 Google',''));select.disabled=true;
+  function selectedDate() {
+    const event=events.find(event=>event.start.date===select.value);
+    if (event) {draft.href=googleDraftUrl(event);draft.removeAttribute('aria-disabled');}
   }
-
-  function controls() {
-    connect.disabled=busy||!ready;close.disabled=busy;client.disabled=busy;saveClient.disabled=busy;
-    select.disabled=busy||!calendars.length;register.disabled=busy||!service.connected()||!select.value;
-  }
-
-  function updateSummary() {
-    const snapshot=getSnapshot();
+  select.addEventListener('change',selectedDate);
+  launch.addEventListener('click',async()=>{
+    if (preparing)return;preparing=true;
+    const snapshot=structuredClone(getSnapshot());
     summary.textContent=snapshot.personName+' · '+snapshot.month.replace('-',' 年 ')+' 月';
-    count.textContent='本月 '+snapshot.days.length+' 筆，包含上班、輪休及個別日期調整。';
-  }
-
-  async function prepare() {
-    ready=false;controls();
-    if(!validGoogleClientId(client.value)){
-      status.textContent='管理者尚未完成 Google 日曆連線設定。';setup.open=true;return;
-    }
-    status.textContent='正在準備 Google 登入…';
-    try{await loadIdentity();ready=true;status.textContent=service.connected()?'請選擇要登記的日曆。':'請登入 Google，選擇要登記的日曆。';}
-    catch(error){status.textContent=error.message;}
-    controls();
-  }
-
-  launch.addEventListener('click',()=>{
-    if(busy)return;updateSummary();dialog.showModal();prepare();
-  });
-  close.addEventListener('click',()=>dialog.close());
-  dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
-  select.addEventListener('change',()=>{remember(CALENDAR_KEY,select.value);controls();});
-  saveClient.addEventListener('click',()=>{
-    if(!validGoogleClientId(client.value)){status.textContent='請填入有效的 Google OAuth 用戶端 ID。';return;}
-    client.value=client.value.trim();remember(CLIENT_KEY,client.value);service.disconnect();resetCalendars();setup.open=false;prepare();
-  });
-
-  connect.addEventListener('click',()=>{
-    if(busy||!ready)return;busy=true;controls();service.disconnect();resetCalendars();status.textContent='請在 Google 登入視窗完成授權。';
-    function failed(message){busy=false;status.textContent=message;controls();}
+    select.replaceChildren();select.disabled=true;draft.removeAttribute('href');draft.setAttribute('aria-disabled','true');download.removeAttribute('href');
+    status.textContent='正在準備勤休資料…';dialog.showModal();
     try {
-      const tokenClient=google.accounts.oauth2.initTokenClient({
-        client_id:client.value.trim(),scope:GOOGLE_DUTY_SCOPES.join(' '),
-        callback:async response=>{
-          if(response.error){failed('Google 授權未完成，請重新登入。');return;}
-          if(!google.accounts.oauth2.hasGrantedAllScopes(response,...GOOGLE_DUTY_SCOPES)){
-            failed('請允許讀取日曆清單及登記行程，才能選擇日曆並登記勤休。');return;
-          }
-          try {
-            service.setToken(response);calendars=await service.calendars();select.replaceChildren(new Option('請選擇要登記的日曆',''));
-            for(const calendar of calendars)select.append(new Option((calendar.summaryOverride||calendar.summary||calendar.id)+(calendar.primary?'（主要日曆）':''),calendar.id));
-            const previous=saved(CALENDAR_KEY);if(calendars.some(calendar=>calendar.id===previous))select.value=previous;
-            connect.textContent='切換 Google 帳號／重新連線';
-            status.textContent=calendars.length?'已連線，請確認日曆後登記本月勤休。':'這個帳號目前沒有可寫入的日曆。';
-          } catch(error){service.disconnect();resetCalendars();status.textContent=error.message;}
-          finally{busy=false;controls();}
-        },
-        error_callback:error=>failed(error.type==='popup_closed'?'已取消 Google 登入。':'Google 登入視窗無法開啟，請允許彈出視窗後重試。')
-      });
-      tokenClient.requestAccessToken({prompt:'select_account'});
-    } catch(error){failed('Google 登入無法開始，請重新開啟本頁後再試。');}
+      events=await dutyGoogleEvents(snapshot);
+      for (const event of events)select.append(new Option(event.start.date+' · '+event.summary,event.start.date));
+      const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+      if (events.some(event=>event.start.date===today))select.value=today;
+      select.disabled=false;selectedDate();
+      if (downloadUrl)URL.revokeObjectURL(downloadUrl);
+      downloadUrl=URL.createObjectURL(new Blob([dutyCalendarFile(events)],{type:'text/calendar;charset=utf-8'}));
+      download.href=downloadUrl;
+      download.download=('個人勤休月曆_'+snapshot.personName+'_'+snapshot.month).replace(/[<>:"/\\|?*\x00-\x1f]/g,'_')+'.ics';
+      status.textContent='已準備 '+events.length+' 天勤休。儲存與日曆選擇在 Google 頁面完成。';
+    }catch(error){status.textContent=error.message;}
+    finally{preparing=false;}
   });
-
-  register.addEventListener('click',async()=>{
-    if(busy||!select.value)return;
-    const calendar=calendars.find(calendar=>calendar.id===select.value);
-    if(!calendar){status.textContent='請重新選擇要登記的日曆。';return;}
-    const snapshot=structuredClone(getSnapshot());busy=true;controls();
-    status.textContent='正在登記 '+snapshot.personName+' 的本月勤休…';
-    try{
-      const events=await dutyGoogleEvents(snapshot);
-      const result=await service.register(calendar.id,events,progress=>{
-        status.textContent='正在登記 '+(progress.created+progress.updated+progress.unchanged)+'／'+progress.total+' 筆…';
-      });
-      status.textContent='已完成 '+result.total+' 筆，登記至「'+(calendar.summaryOverride||calendar.summary||calendar.id)+'」。新增 '+result.created+' 筆、更新 '+result.updated+' 筆、已相同 '+result.unchanged+' 筆。';
-    }catch(error){
-      const done=error.progress?error.progress.created+error.progress.updated+error.progress.unchanged:0;
-      status.textContent=(done?'已完成 '+done+' 筆。':'')+error.message+' 可再次登記以接續處理。';
-    }finally{busy=false;controls();}
-  });
-  resetCalendars();controls();
+  dialog.addEventListener('cancel',event=>{if(preparing)event.preventDefault();});
 }

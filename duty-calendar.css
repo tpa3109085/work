@@ -289,7 +289,7 @@ dialog::backdrop { background: #13223599; }
 .duty-google-dialog::backdrop { background:#15253f99; }
 .duty-google-dialog h2 { margin:0 0 12px; font-size:24px; }
 .duty-google-dialog label { display:grid; gap:8px; margin:18px 0; }
-.duty-google-dialog select,.duty-google-dialog input { box-sizing:border-box; width:100%; min-height:48px; padding:10px 12px; border:1px solid #b7c9dd; border-radius:8px; font:inherit; }
+.duty-google-dialog select { box-sizing:border-box; width:100%; min-height:48px; padding:10px 12px; border:1px solid #b7c9dd; border-radius:8px; font:inherit; }
 .duty-google-dialog select { text-overflow:ellipsis; }
 .duty-google-dialog button { min-height:46px; font:inherit; }
 .duty-google-summary { background:#f4effc; border:1px solid #ddcfee; border-radius:10px; padding:14px; font-size:17px; font-weight:700; color:#745398; }
@@ -297,7 +297,13 @@ dialog::backdrop { background: #13223599; }
 .duty-google-setup { margin-top:24px; padding:16px; border:1px solid #d4dfeb; border-radius:10px; font-size:14px; }
 .duty-google-dialog .actions { display:flex; flex-wrap:wrap; gap:10px; }
 @media(max-width:600px) {
- .calendar #dutyGoogleOpen { width:100%; }
+ .calendar #dutyGoogleOpen,.calendar #dutyGoogleLink { width:100%; }
  .duty-google-dialog { padding:18px; }
  .duty-google-dialog .actions button { flex:1; }
 }
+
+.duty-google-direct,.duty-google-download { display:inline-flex; align-items:center; justify-content:center; min-height:46px; padding:10px 16px; border:1px solid #b7c9dd; border-radius:8px; background:#234d68; color:#fff; font:inherit; font-weight:700; text-decoration:none; cursor:pointer; }
+.duty-google-direct:focus-visible,.duty-google-download:focus-visible { outline:3px solid #2b639d; outline-offset:3px; }
+.duty-google-direct[aria-disabled="true"] { pointer-events:none; opacity:.5; }
+.duty-google-download { display:flex; margin:14px 0; background:#edf2f8; color:#234d68; }
+.duty-google-help { display:inline-block; margin-top:10px; }
