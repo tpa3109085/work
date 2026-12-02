@@ -21,7 +21,7 @@ const CARDS = [
     meta: '單位狀態 · 勤務 · 裝備 · 未填報',
     cta: '進入即時看板'
   },
-  {key:'calendar',href:'./?view=calendar',icon:'▦',title:'個人勤休月曆',desc:'多人排班、勤二休二月曆、個別日期調整、超勤時數與金額試算，以及 PNG 匯出。',meta:'勤休 · 月曆 · 超勤試算',cta:'進入勤休月曆'},
+  {key:'calendar',href:'./?view=calendar',icon:'▦',title:'個人勤休月曆',desc:'多人排班、勤二休二月曆、個別日期調整、超勤時數與金額試算，以及 PNG 匯出。',meta:'勤休 · 月曆 · 超勤試算',cta:'進入個人勤休月曆'},
   {
     key: 'odis',
     href: './?view=odis',

@@ -1,12 +1,12 @@
 // 入口分流：預設顯示卡片入口；?view=todos 進管制事項；?view=duty 進即時看板；?view=odis 進公文系統
-const VERSION = '20261127-entry-repair3';
+const VERSION = '20261202-duty-google1';
 const params = new URLSearchParams(location.search);
 const view = params.get('view');
 
 if (view === 'duty' || location.hash === '#firemisSection') {
   await import(`./duty-board.js?v=${VERSION}`);
 } else if (view === 'calendar') {
-  await import(`./duty-calendar.js?v=${VERSION}`);
+  await import('./duty-calendar.js?v=20261202-duty-google1');
 } else if (view === 'odis') {
   location.replace('./odis.html?v=20261201-odis-progress1');
 } else if (view === 'todos') {
