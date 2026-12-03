@@ -5,14 +5,23 @@ import {RemoteControl} from './remote.js?v=20261127-entry-repair3';
 import {matchesSource,renderSourceOptions} from './sources.js?v=20261127-entry-repair3';
 import {renderOriginal} from './originals.js?v=20261127-entry-repair3';
 import {readImages,renderImages} from './images.js?v=20261127-entry-repair3';
-import {inDueWindow,matchesDueFilter} from './tracking.js?v=20261127-entry-repair3';
+import {inDueWindow,matchesDueFilter} from './tracking.js?v=20261203-urgent1';
 import {readAutomation,renderAutomation} from './automation.js?v=20261127-entry-repair3';
-import {selectDashboardView} from './dashboard.js?v=20261127-entry-repair3';
-import {AssignmentDrafts,sortTasks,resetFilters} from './workspace.js?v=20261127-entry-repair3';
+import {selectDashboardView} from './dashboard.js?v=20261203-urgent1';
+import {AssignmentDrafts,sortTasks,resetFilters} from './workspace.js?v=20261203-urgent1';
+import {paintUrgency,renderUrgencySummary} from './urgency.js?v=20261203-urgent1';
 import config from './config.js?v=20261127-entry-repair3';
 import {Cloud} from './api.js?v=20261127-entry-repair3';
 import {deadline,mergeRows,validDate,validTime} from './core.js?v=20261127-entry-repair3';
 const $=id=>document.getElementById(id);
+// Older open tabs may have cached markup while loading a newer entry module.
+if($('status')&&![...$('status').options].some(option=>option.value==='24小時內到期')){
+ const option=document.createElement('option');option.textContent='24小時內到期';$('status').append(option);
+}
+if(!$('urgencySortNote')&&$('sort')){
+ const note=document.createElement('p');note.id='urgencySortNote';note.className='urgency-sort-note';note.textContent='急迫事項優先：已逾期 → 24 小時內到期 → 其他事項；同類別依截止時間排序。';$('sort').closest('.toolbar').after(note);
+}
+if($('appVersion'))$('appVersion').textContent='主畫面版 · 20261203-urgent2';
 let remote,groupControls;
 let removedSources=[];
 let cloud,all=[],editing=null,busy=false;
@@ -38,33 +47,53 @@ function assignment(row){
  sync();actions.append(save,cancel);cell.append(editor,actions,status);return cell;
 }
 function render(){
+ const now=new Date();for(const row of all)row.deadline=deadline(row,row.state,now);
  const pending=all.filter(x=>!x.completed),count=s=>pending.filter(x=>x.deadline.status===s).length;
  $('stats').replaceChildren(...[['今日待辦',count('今天到期'),'today','今日截止 · 優先處理'],['逾期未完成',count('已逾期'),'overdue','已超過期限 · 立即追蹤'],['未完成',pending.length,'pending','所有待處理事項'],['已完成',all.length-pending.length,'done','查看完成紀錄'],['待辦總數',all.length,'all','查看全部事項']].map(([label,value,view,hint])=>{const card=node('button',undefined,'stat stat-'+view);card.type='button';card.dataset.view=view;card.setAttribute('aria-pressed','false');card.append(node('span',label),node('strong',String(value)),node('small',hint+' ↗'));card.addEventListener('click',()=>selectDashboard(view));return card;}));
  $('deadlineTracking').replaceChildren(...[['7 日內到期','next7'],['明日到期','tomorrow']].map(([label,view])=>{const card=node('button',undefined,'stat stat-'+view);card.type='button';card.dataset.view=view;card.append(node('span',label),node('strong',String(all.filter(x=>inDueWindow(x,view)).length)),node('small','點選查看相關事項 ↗'));card.addEventListener('click',()=>selectDashboard(view));return card;}));
- const urgent=pending.filter(x=>x.priority==='P1').length;
- $('reminders').hidden=!(urgent||count('已逾期')||count('今天到期'));
- $('reminders').textContent=`期限提醒：逾期未完成 ${count('已逾期')} 項 · 今天到期 ${count('今天到期')} 項 · P1 未完成 ${urgent} 項`;
+ renderUrgencySummary($('reminders'),all,selectDashboard,now);
  const query=$('search').value.toLowerCase().trim();
- const rows=sortTasks(all.filter(x=>matchesSource(x,$('source').value)&&(!$('priority').value||x.priority===$('priority').value)&&matchesDueFilter(x,$('status').value)&&(!$('completion').value||(x.completed?$('completion').value==='done':$('completion').value==='pending'))&&(!query||[x.task,x.subject,x.assigned_to,x.assignment].join(' ').toLowerCase().includes(query))),$('sort').value);
+ const rows=sortTasks(all.filter(x=>matchesSource(x,$('source').value)&&(!$('priority').value||x.priority===$('priority').value)&&matchesDueFilter(x,$('status').value)&&(!$('completion').value||(x.completed?$('completion').value==='done':$('completion').value==='pending'))&&(!query||[x.task,x.subject,x.assigned_to,x.assignment].join(' ').toLowerCase().includes(query))),$('sort').value,now);
+ $('urgencySortNote').hidden=$('sort').value!=='urgency';
  $('filterSummary').textContent=[$('completion').selectedOptions[0]?.textContent,$('source').selectedOptions[0]?.textContent,$('status').selectedOptions[0]?.textContent].filter(Boolean).join(' · ');
  $('resultCount').textContent=`顯示 ${rows.length} 項 · 共 ${all.length} 項待辦`;
  $('empty').hidden=!!rows.length;
  $('rows').replaceChildren(...rows.map(x=>{
-  const row=node('tr',undefined,x.completed?'done':x.deadline.status==='已逾期'?'overdue-row':x.deadline.status==='今天到期'?'today-row':'');const check=node('input',undefined,'check');check.type='checkbox';check.checked=x.completed;check.setAttribute('aria-label','標記完成');
+  const row=node('tr',undefined,x.completed?'done':x.deadline.status==='已逾期'?'overdue-row':x.deadline.status==='今天到期'?'today-row':'');row.dataset.todoKey=x.todo_key;const check=node('input',undefined,'check');check.type='checkbox';check.checked=x.completed;check.setAttribute('aria-label','標記完成');
   check.addEventListener('change',async()=>{check.disabled=true;try{await cloud.complete(x.todo_key,check.checked);await load();}catch(e){check.checked=x.completed;$('error').textContent=e.message;}finally{check.disabled=false;}});
   const completed=node('td');completed.append(check);const priority=node('td',x.priority,'priority '+x.priority);
-  const task=node('td',undefined,'task');const source=original(x);const title=node('button',x.task,'task-title task-link');title.type='button';title.setAttribute('aria-expanded','false');title.addEventListener('click',()=>{source.open=!source.open;title.setAttribute('aria-expanded',String(source.open));});source.addEventListener('toggle',()=>title.setAttribute('aria-expanded',String(source.open)));task.append(title,node('div',`${x.source_type} · ${x.subject||''}`,'task-note'),source);
-  const owner=node('td',x.assigned_to||'待確認','owner');const due=node('td',undefined,'deadline-cell');due.append(node('span',x.deadline.display,'badge '+(x.deadline.status==='已逾期'?'overdue':x.deadline.status==='今天到期'?'today':'')),node('div',x.deadline.status+' · '+x.deadline.label,'task-note'));
+  const task=node('td',undefined,'task');const source=original(x);const title=node('button',x.task,'task-title task-link');title.type='button';title.setAttribute('aria-expanded','false');title.addEventListener('click',()=>{source.open=!source.open;title.setAttribute('aria-expanded',String(source.open));});source.addEventListener('toggle',()=>title.setAttribute('aria-expanded',String(source.open)));
+  const noteDiv=node('div',`${x.source_type} · ${x.subject||''}`,'task-note');
+  if(x.cross_match){
+    const badge=node('span',` [🔗 跨來源對應: ${x.cross_match.source}]`,'cross-match-badge');
+    badge.style.color='#0284c7';
+    badge.style.fontSize='12px';
+    noteDiv.append(badge);
+  }
+  task.append(title,noteDiv,source);
+  task.prepend(node('span','','urgency-badge'));
+  const owner=node('td',x.assigned_to||'待確認','owner');const due=node('td',undefined,'deadline-cell');due.append(node('span',x.deadline.display,'badge deadline-date '+(!x.completed&&x.deadline.status==='已逾期'?'overdue':!x.completed&&x.deadline.status==='今天到期'?'today':'')),node('div',x.deadline.status+' · '+x.deadline.label,'task-note deadline-status'));
   const edit=node('button','修改期限','secondary small');edit.addEventListener('click',()=>openDeadline(x));due.append(edit);const calendar=node('button','加入 Google 日曆','secondary small calendar-link');calendar.type='button';calendar.title='帶入原文文字，開啟可編輯行程後再儲存';calendar.addEventListener('click',async()=>{
    const draft=window.open('about:blank','_blank');if(draft){draft.opener=null;draft.document.title='正在讀取原文';draft.document.body.textContent='正在讀取原文，請稍候……';}
    calendar.disabled=true;calendar.textContent='讀取原文中…';
    try{if(!x.original_text)x.original_text=await cloud.original(x.todo_key);const url=calendarEventUrl(x);if(draft)draft.location.replace(url);else{$('error').textContent='原文已讀取，請允許彈出視窗後再按一次「加入 Google 日曆」。';}}
    catch(error){if(draft)draft.close();$('error').textContent='原文讀取失敗，尚未開啟日曆行程：'+error.message;}
    finally{calendar.disabled=false;calendar.textContent='加入 Google 日曆';}
-  });due.append(calendar);row.append(completed,priority,task,owner,assignment(x),due);return row;
+  });due.append(calendar);row.append(completed,priority,task,owner,assignment(x),due);paintUrgency(row,x,now);return row;
  }));
 }
 function selectDashboard(view){selectDashboardView(view,document,render);}
+function refreshUrgentDeadlines(){
+ if(document.hidden||!cloud?.session())return;
+ const now=new Date();for(const row of all)row.deadline=deadline(row,row.state,now);
+ const interacting=editing||drafts.size||document.querySelector('.original[open]')||document.activeElement?.matches('input,textarea,select,button');
+ if(!interacting){render();return;}
+ // Update only indicators while someone is editing or reading; do not replace or move their row.
+ const lookup=new Map(all.map(row=>[row.todo_key,row]));
+ for(const element of $('rows').children){const row=lookup.get(element.dataset.todoKey);if(!row)continue;paintUrgency(element,row,now);element.classList.toggle('overdue-row',!row.completed&&row.deadline.status==='已逾期');element.classList.toggle('today-row',!row.completed&&row.deadline.status==='今天到期');const note=element.querySelector('.deadline-status');if(note)note.textContent=row.deadline.status+' · '+row.deadline.label;const badge=element.querySelector('.deadline-date');if(badge){badge.classList.toggle('overdue',!row.completed&&row.deadline.status==='已逾期');badge.classList.toggle('today',!row.completed&&row.deadline.status==='今天到期');}}
+ renderUrgencySummary($('reminders'),all,selectDashboard,now);
+}
+setInterval(refreshUrgentDeadlines,60000);
 async function load({reconcile=false}={}){
  if(document.hidden||editing||document.querySelector('.original[open]')||document.activeElement?.matches('.assignment-editor'))return;
  try{const data=await cloud.data({reconcile});all=mergeRows(data.todos,data.states);drafts.setScope(cloud.local?cloud.url:cloud.session()?.user?.id);drafts.reconcile(all);if(cloud.local)groupControls.update(data.registry||readRegistry(data.todos));else await remote?.refresh();renderSourceOptions($('source'),all,removedSources);if(cloud.local)renderImages(readImages(data.todos),$('imagesPanel'),{link:linkLocalImage});else{syncGalleryScope();renderGallery();if($('imagesPanel').open)await loadGallery();}renderAutomation(readAutomation(data.states),$('automationPanel'),{onRetryGroup:async group=>{const panel=$('remoteControl').closest('details');if(panel)panel.open=true;remote.input.value=group;remote.form.scrollIntoView({behavior:'smooth',block:'center'});await remote.submit();}});$('loginPanel').hidden=true;$('workspace').hidden=false;$('error').textContent='';$('updated').textContent='資料讀取時間：'+new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})+' · 台北時間';render();}
@@ -102,8 +131,9 @@ for(const id of ['source','priority','status','completion','sort'])$(id).addEven
 $('saveDeadline').addEventListener('click',()=>saveDeadline('manual'));$('resetDeadline').addEventListener('click',()=>saveDeadline('analysis'));$('clearDeadline').addEventListener('click',()=>saveDeadline('manual',true));
 $('cancelDeadline').addEventListener('click',()=>{if(!busy){editing=null;$('deadlineDialog').close();load();}});$('deadlineDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();else editing=null;});
 if(cloud?.session()){load();if(!document.hidden)remote?.refresh();}setInterval(()=>{if(!document.hidden&&cloud?.session()&&!editing)load();},120000);
-const BUILD='20261127-entry-repair3';
+const BUILD='20261203-urgent2';
 async function resumeHomeScreen(){
+ refreshUrgentDeadlines();
  if(document.hidden||editing||drafts.size||document.activeElement?.matches('input,textarea'))return;
  try{
   const response=await fetch('./version.json',{cache:'no-store'});

@@ -1,5 +1,5 @@
 // 入口分流：預設顯示卡片入口；?view=todos 進管制事項；?view=duty 進即時看板；?view=odis 進公文系統
-const VERSION = '20261202-duty-google-link1';
+const VERSION = '20261203-urgent2';
 const params = new URLSearchParams(location.search);
 const view = params.get('view');
 
@@ -11,6 +11,10 @@ if (view === 'duty' || location.hash === '#firemisSection') {
   location.replace('./odis.html?v=20261201-odis-progress1');
 } else if (view === 'todos') {
   document.body.className = 'todos-page';
+  if (!document.querySelector('link[href*="urgency.css"]')) {
+    const style = document.createElement('link'); style.rel = 'stylesheet';
+    style.href = `./urgency.css?v=${VERSION}`; document.head.append(style);
+  }
   await import(`./app.js?v=${VERSION}`);
 } else {
   // 首頁固定顯示四個入口；工作清單及登入表單只在管制事項頁載入。

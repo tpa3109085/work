@@ -1,3 +1,4 @@
+import {taskUrgency,dueInstant} from './urgency.js?v=20261203-urgent1';
 export class AssignmentDrafts{
  constructor(){this.items=new Map();}
  setScope(scope){if(this.scope!==scope){this.items.clear();this.scope=scope;}}
@@ -20,13 +21,13 @@ export class AssignmentDrafts{
  saved(key,value){const item=this.items.get(key);if(item?.value===value)this.items.delete(key);else if(item){item.base=value;item.conflict=false;}}
 }
 const priority=p=>({P1:0,P2:1,P3:2,P4:3,'待確認':4}[p]??5);
-const due=row=>(row.deadline?.day||'9999-12-31')+'T'+(row.deadline?.clock||'23:59');
-const urgency=row=>row.deadline?.status==='已逾期'?0:row.deadline?.status==='今天到期'?1:row.deadline?.day?2:3;
-export function sortTasks(rows,mode='urgency'){
+const due=row=>{const value=dueInstant(row);return Number.isFinite(value)?value:Infinity;};
+const urgency=(row,now)=>{const value=taskUrgency(row,now);return value.kind?value.rank:Number.isFinite(value.due)?2:3;};
+export function sortTasks(rows,mode='urgency',now=new Date()){
  return [...rows].sort((a,b)=>{
   const completed=Number(a.completed)-Number(b.completed);if(completed)return completed;
-  const p=priority(a.priority)-priority(b.priority),d=due(a).localeCompare(due(b));
-  return (mode==='priority'?p||d:mode==='deadline'?d||p:urgency(a)-urgency(b)||d||p)||a.todo_key.localeCompare(b.todo_key);
+  const p=priority(a.priority)-priority(b.priority),d=(due(a)-due(b))||0;
+  return (mode==='priority'?p||d:mode==='deadline'?d||p:urgency(a,now)-urgency(b,now)||d||p)||a.todo_key.localeCompare(b.todo_key);
  });
 }
 export function resetFilters(doc){

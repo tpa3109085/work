@@ -1,0 +1,22 @@
+/* Urgent deadlines keep the existing red/amber palette and never flash the whole page. */
+.urgency-strip{background:#fff8f3!important;border:1px solid #efc8b7!important;border-left:5px solid #bd2941!important;border-radius:14px;padding:18px 20px;margin:18px 0 22px;color:#62313a}
+.urgency-strip[hidden],.urgency-badge[hidden]{display:none!important}
+.urgency-strip .urgency-heading{font-size:19px;margin:0 0 6px;color:#8e2037}
+.urgency-hint,.urgency-priority{font-size:12px;line-height:1.7;margin:5px 0;color:#775b52}
+.urgency-actions{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.urgency-action{font-size:15px;font-weight:750;min-height:44px;padding:11px 16px;white-space:normal;text-align:left}
+.urgency-action-overdue{color:#fff;background:#a51d38;border-color:#a51d38}
+.urgency-action-soon{color:#703a09;background:#fff0d0;border-color:#dba753}
+.urgency-action:disabled{opacity:.55;cursor:default}
+.urgency-badge{display:inline-flex;align-items:center;max-width:100%;gap:6px;border-radius:7px;padding:6px 10px;margin:8px 0 3px;font-size:12px;font-weight:800;line-height:1.5;white-space:normal;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.urgency-overdue{background:#a51d38;color:#fff;border:1px solid #a51d38}
+.urgency-soon{background:#fff0d0;color:#753d08;border:1px solid #dba753}
+.todos-page tr[data-urgency="overdue"],tr[data-urgency="overdue"]{background:#fff1f3}
+.todos-page tr[data-urgency="soon"],tr[data-urgency="soon"]{background:#fff9ed}
+tr[data-urgency="overdue"]>td:first-child{border-left:5px solid #a51d38}
+tr[data-urgency="soon"]>td:first-child{border-left:5px solid #d98b19}
+.urgency-sort-note{font-size:12px;color:#74523e;margin:8px 0;line-height:1.7}
+@keyframes urgency-emphasis{0%,100%{box-shadow:0 0 0 0 #a51d3800}45%{box-shadow:0 0 0 4px #a51d3826}}
+.urgency-overdue{animation:urgency-emphasis 2.4s ease-in-out 3}
+@media(max-width:760px){.urgency-strip{padding:15px}.urgency-actions{display:grid;grid-template-columns:1fr 1fr}.urgency-action{font-size:13px;padding:10px}.urgency-badge{font-size:12px}tr[data-urgency="overdue"]{border-left:5px solid #a51d38!important}tr[data-urgency="soon"]{border-left:5px solid #d98b19!important}tr[data-urgency]>td:first-child{border-left:0}}
+@media(prefers-reduced-motion:reduce){.urgency-overdue{animation:none}}

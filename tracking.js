@@ -1,4 +1,6 @@
+import {taskUrgency} from './urgency.js?v=20261203-urgent1';
 export function inDueWindow(row,window,now=new Date()){
+ if(window==='soon')return taskUrgency(row,now).kind==='soon';
  if(row.completed)return false;
  const status=row.deadline?.status||row.status;
  if(status==='已逾期')return false;
@@ -11,6 +13,7 @@ export function inDueWindow(row,window,now=new Date()){
  return window==='tomorrow'?day===offset(1):day>=today&&day<=offset(7);
 }
 export function matchesDueFilter(row,filter){
+ if(filter==='24小時內到期')return inDueWindow(row,'soon');
  if(filter==='明日到期')return inDueWindow(row,'tomorrow');
  if(filter==='7日內到期')return inDueWindow(row,'next7');
  return !filter||(row.deadline?.status||row.status)===filter;
