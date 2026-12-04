@@ -1,19 +1,21 @@
 import {calendarEventUrl} from './calendar.js?v=20261127-entry-repair3';
 import {LocalCloud} from './local.js?v=20261127-entry-repair3';
-import {GroupSettings,readRegistry} from './groups.js?v=20261127-entry-repair3';
-import {RemoteControl} from './remote.js?v=20261127-entry-repair3';
+import {GroupSettings,readRegistry,bindGroupSettingsLink} from './groups.js?v=20261203-group-failure1';
+import {RemoteControl} from './remote.js?v=20261204-board-cross-failure1';
 import {matchesSource,renderSourceOptions} from './sources.js?v=20261127-entry-repair3';
 import {renderOriginal} from './originals.js?v=20261127-entry-repair3';
 import {readImages,renderImages} from './images.js?v=20261127-entry-repair3';
 import {inDueWindow,matchesDueFilter} from './tracking.js?v=20261203-urgent1';
-import {readAutomation,renderAutomation} from './automation.js?v=20261127-entry-repair3';
+import {readAutomation,renderAutomation} from './automation.js?v=20261204-board-cross-failure1';
 import {selectDashboardView} from './dashboard.js?v=20261203-urgent1';
 import {AssignmentDrafts,sortTasks,resetFilters} from './workspace.js?v=20261203-urgent1';
 import {paintUrgency,renderUrgencySummary} from './urgency.js?v=20261203-urgent1';
 import config from './config.js?v=20261127-entry-repair3';
 import {Cloud} from './api.js?v=20261127-entry-repair3';
 import {deadline,mergeRows,validDate,validTime} from './core.js?v=20261127-entry-repair3';
+import {applyCrossMatches} from './cross-match.js?v=20261204-board-cross-failure1';
 const $=id=>document.getElementById(id);
+bindGroupSettingsLink($('groupSettingsLink'),$('groupSettingsPanel'));
 // Older open tabs may have cached markup while loading a newer entry module.
 if($('status')&&![...$('status').options].some(option=>option.value==='24小時內到期')){
  const option=document.createElement('option');option.textContent='24小時內到期';$('status').append(option);
@@ -21,7 +23,7 @@ if($('status')&&![...$('status').options].some(option=>option.value==='24小時�
 if(!$('urgencySortNote')&&$('sort')){
  const note=document.createElement('p');note.id='urgencySortNote';note.className='urgency-sort-note';note.textContent='急迫事項優先：已逾期 → 24 小時內到期 → 其他事項；同類別依截止時間排序。';$('sort').closest('.toolbar').after(note);
 }
-if($('appVersion'))$('appVersion').textContent='主畫面版 · 20261203-urgent2';
+if($('appVersion'))$('appVersion').textContent='主畫面版 · 20261204-board-cross-failure1';
 let remote,groupControls;
 let removedSources=[];
 let cloud,all=[],editing=null,busy=false;
@@ -96,7 +98,7 @@ function refreshUrgentDeadlines(){
 setInterval(refreshUrgentDeadlines,60000);
 async function load({reconcile=false}={}){
  if(document.hidden||editing||document.querySelector('.original[open]')||document.activeElement?.matches('.assignment-editor'))return;
- try{const data=await cloud.data({reconcile});all=mergeRows(data.todos,data.states);drafts.setScope(cloud.local?cloud.url:cloud.session()?.user?.id);drafts.reconcile(all);if(cloud.local)groupControls.update(data.registry||readRegistry(data.todos));else await remote?.refresh();renderSourceOptions($('source'),all,removedSources);if(cloud.local)renderImages(readImages(data.todos),$('imagesPanel'),{link:linkLocalImage});else{syncGalleryScope();renderGallery();if($('imagesPanel').open)await loadGallery();}renderAutomation(readAutomation(data.states),$('automationPanel'),{onRetryGroup:async group=>{const panel=$('remoteControl').closest('details');if(panel)panel.open=true;remote.input.value=group;remote.form.scrollIntoView({behavior:'smooth',block:'center'});await remote.submit();}});$('loginPanel').hidden=true;$('workspace').hidden=false;$('error').textContent='';$('updated').textContent='資料讀取時間：'+new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})+' · 台北時間';render();}
+ try{const data=await cloud.data({reconcile});all=applyCrossMatches(mergeRows(data.todos,data.states));drafts.setScope(cloud.local?cloud.url:cloud.session()?.user?.id);drafts.reconcile(all);if(cloud.local)groupControls.update(data.registry||readRegistry(data.todos));else await remote?.refresh();renderSourceOptions($('source'),all,removedSources);if(cloud.local)renderImages(readImages(data.todos),$('imagesPanel'),{link:linkLocalImage});else{syncGalleryScope();renderGallery();if($('imagesPanel').open)await loadGallery();}renderAutomation(readAutomation(data.states),$('automationPanel'),{onRetryGroup:async group=>{const panel=$('remoteControl').closest('details');if(panel)panel.open=true;remote.input.value=group;remote.form.scrollIntoView({behavior:'smooth',block:'center'});await remote.submit();}});$('loginPanel').hidden=true;$('workspace').hidden=false;$('error').textContent='';$('updated').textContent='資料讀取時間：'+new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})+' · 台北時間';render();}
  catch(e){if(!cloud.session())showLogin();$('loginError').textContent=$('error').textContent=e.message;}
 }
 function syncGalleryScope(){const owner=cloud.session()?.user?.id||'session';if(owner!==galleryOwner){galleryOwner=owner;galleryRows=[];galleryLoaded=false;}}
@@ -131,7 +133,7 @@ for(const id of ['source','priority','status','completion','sort'])$(id).addEven
 $('saveDeadline').addEventListener('click',()=>saveDeadline('manual'));$('resetDeadline').addEventListener('click',()=>saveDeadline('analysis'));$('clearDeadline').addEventListener('click',()=>saveDeadline('manual',true));
 $('cancelDeadline').addEventListener('click',()=>{if(!busy){editing=null;$('deadlineDialog').close();load();}});$('deadlineDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();else editing=null;});
 if(cloud?.session()){load();if(!document.hidden)remote?.refresh();}setInterval(()=>{if(!document.hidden&&cloud?.session()&&!editing)load();},120000);
-const BUILD='20261203-urgent2';
+const BUILD='20261204-board-cross-failure1';
 async function resumeHomeScreen(){
  refreshUrgentDeadlines();
  if(document.hidden||editing||drafts.size||document.activeElement?.matches('input,textarea'))return;

@@ -1,5 +1,11 @@
 import {REMOTE_KEYS,REMOTE_KIND,onlineHost,remoteRecord} from './remote.js?v=20261127-entry-repair3';
 export function readRegistry(rows){try{const result=JSON.parse(rows.find(x=>x.todo_key===REMOTE_KEYS.registry)?.original_text||'null');return result?.kind===REMOTE_KIND?result:null;}catch{return null;}}
+export function bindGroupSettingsLink(link,panel){
+ if(!link||!panel)return false;
+ const sync=()=>link.setAttribute('aria-expanded',String(panel.open));
+ link.addEventListener('click',event=>{event.preventDefault();panel.open=true;sync();panel.scrollIntoView({behavior:'smooth',block:'start'});panel.querySelector('summary')?.focus({preventScroll:true});});
+ panel.addEventListener('toggle',sync);sync();return true;
+}
 export class GroupSettings{
  constructor(cloud,panel,changed){this.cloud=cloud;this.panel=panel;this.changed=changed;this.registry={groups:[],removed:[]};this.busy=false;this.signature='';}
  update(registry){if(!registry)return;this.registry=registry;const signature=JSON.stringify(registry);if(signature===this.signature)return;this.signature=signature;this.render();this.changed(registry);}

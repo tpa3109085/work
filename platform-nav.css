@@ -6,6 +6,7 @@ body nav.platform-nav>a[href="./?view=todos"],body nav.platform-nav>a[href="#tas
 body nav.platform-nav>a[href="./?view=duty"]{background:#edf8f2;color:#28775f;border:1px solid #c5e0d5}
 body nav.platform-nav>a[href="./?view=calendar"]{background:#f5effc;color:#745398;border:1px solid #ddcfee}
 body nav.platform-nav>a[href="./?view=odis"]{background:#fff6e5;color:#8a5915;border:1px solid #ead7ae}
+body nav.platform-nav>a.group-settings-link{background:#fdf6ec;color:#795a25;border:1px solid #ecdbb8;font-weight:700}
 body nav.platform-nav>button{background:#eef3f8;color:#2f4f68;border:1px solid #d3e0ea}
 body nav.platform-nav>button:hover{background:#e3ecf5}
 body nav.platform-nav>a:hover{filter:brightness(.98)}

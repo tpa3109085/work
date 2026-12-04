@@ -6,7 +6,9 @@ export function remoteRecord(states,key){try{const row=states.find(x=>x.todo_key
 export function onlineHost(host,now=Date.now()){const age=now-new Date(host?.serverUpdatedAt||'').getTime();return /^[a-f0-9]{32}$/.test(host?.device||'')&&age>=-60000&&age<180000;}
 export function validateRemoteGroup(value){const group=String(value||'').trim();if(!group||group.length>100||/[\\/:*?"<>|\x00-\x1f]/.test(group)||['.','..'].includes(group))throw Error('請輸入完整群組名稱（最多100字，不可包含路徑符號）');return group;}
 export class RemoteControl{
- constructor(cloud,panel){this.cloud=cloud;this.panel=panel;this.form=panel.querySelector('form');this.button=panel.querySelector('button[type=submit]');this.input=panel.querySelector('input');this.connection=panel.querySelector('.remote-connection');this.progress=panel.querySelector('.remote-progress');this.storageKey='mc-remote-last:'+cloud.url;this.pending=false;this.polling=false;this.form.addEventListener('submit',event=>{event.preventDefault();this.submit();});}
+ constructor(cloud,panel){this.cloud=cloud;this.panel=panel;this.form=panel.querySelector('form');this.button=panel.querySelector('button[type=submit]');this.input=panel.querySelector('input');this.connection=panel.querySelector('.remote-connection');this.progress=panel.querySelector('.remote-progress');this.storageKey='mc-remote-last:'+cloud.url;this.failureKey='mc-remote-failure:'+cloud.url;this.pending=false;this.polling=false;try{this.uiFailure=JSON.parse(cloud.storage.getItem(this.failureKey)||'null');if(Date.now()-Date.parse(this.uiFailure?.at)>86400000)this.clearFailure();}catch{this.uiFailure=null;}this.form.addEventListener('submit',event=>{event.preventDefault();this.submit();});}
+ rememberFailure(message){this.uiFailure={message,at:new Date().toISOString()};try{this.cloud.storage.setItem(this.failureKey,JSON.stringify(this.uiFailure));}catch{}this.progress.textContent=message;this.progress.dataset.status='failed';}
+ clearFailure(){this.uiFailure=null;try{this.cloud.storage.removeItem(this.failureKey);}catch{}}
  async refresh({force=false}={}){
   const scope=this.cloud.local?'local':this.cloud.session()?.user?.id||'session';
   if(this.scope!==scope){this.scope=scope;this.host=null;this.lastPoll=0;this.lastFailure=0;this.activeRequest=false;this.progress.textContent='';this.button.disabled=true;}
@@ -22,7 +24,9 @@ export class RemoteControl{
   const waiting=request&&Date.now()-new Date(request.serverUpdatedAt).getTime()<600000&&!(response?.request_id===request.id&&!ACTIVE.has(response.status));
   this.activeRequest=!!waiting;
   this.button.disabled=!online||host?.status==='busy'||!!waiting||this.pending;
-  const last=this.cloud.storage.getItem(this.storageKey);
+  const last=this.cloud.storage.getItem(this.storageKey),failureAt=Date.parse(this.uiFailure?.at||''),responseAt=Date.parse(response?.serverUpdatedAt||'');
+  if(this.uiFailure&&(!Number.isFinite(responseAt)||responseAt<=failureAt)){this.progress.textContent=this.uiFailure.message;this.progress.dataset.status='failed';return;}
+  if(this.uiFailure&&Number.isFinite(responseAt)&&responseAt>failureAt)this.clearFailure();
   if(response&&(!last||response.request_id===last)){
    const labels={queued:'等待執行',exporting:'正在匯出',importing:'正在匯入及處理圖片',analyzing:'正在分析',success:'完成',partial:'部分完成',failed:'失敗',needs_window:'需要檢查 LINE 視窗',paused:'已暫停',rejected:'未執行',unknown:'待確認'};
    this.progress.textContent=[response.group||'',labels[response.status]||response.status,traditionalUi(response.message||''),response.since?'分析自 '+response.since.slice(0,10)+' 至匯出當日':'',response.analyzed!==undefined?'已分析 '+response.analyzed+' 段 · 新增待辦 '+(response.tasks||0)+' 項':'',traditionalUi(response.error||'')].filter(Boolean).join(' · ');
@@ -30,7 +34,7 @@ export class RemoteControl{
   }else if(last&&request?.id===last){this.progress.textContent=waiting?'任務已送出，等待本機接收……':'任務未在有效期內收到回報，請重新提交。';}
  }
  async submit(){
-  this.pending=true;this.button.disabled=true;
+  let failure='';this.pending=true;this.button.disabled=true;
   try{
    const group=validateRemoteGroup(this.input.value);
    const states=await this.cloud.request('/rest/v1/mc_cloud_state?todo_key=in.('+Object.values(REMOTE_KEYS).join(',')+')&select=todo_key,assignment_status,assignment_updated_at');this.update(states);
@@ -39,8 +43,8 @@ export class RemoteControl{
    if(host.status==='busy'||(existing&&Date.now()-new Date(existing.serverUpdatedAt).getTime()<600000&&!(response?.request_id===existing.id&&!ACTIVE.has(response.status))))throw Error('已有任務正在等待或執行，請等候完成');
    const id=crypto.randomUUID().replaceAll('-','');
    await this.cloud.setAssignment(REMOTE_KEYS.request,JSON.stringify({kind:REMOTE_KIND,id,device:host.device,command:'export_analyze',group}));
-   this.cloud.storage.setItem(this.storageKey,id);this.progress.textContent='任務已送出，等待本機接收……';this.progress.dataset.status='queued';
-  }catch(error){this.progress.textContent='無法開始：'+traditionalUi(error.message);this.progress.dataset.status='failed';}
-  finally{this.pending=false;await this.refresh({force:true});}
+   this.clearFailure();this.cloud.storage.setItem(this.storageKey,id);this.progress.textContent='任務已送出，等待本機接收……';this.progress.dataset.status='queued';
+  }catch(error){failure='無法開始：'+traditionalUi(error.message);this.rememberFailure(failure);}
+  finally{this.pending=false;await this.refresh({force:true});if(failure)this.rememberFailure(failure);}
  }
 }

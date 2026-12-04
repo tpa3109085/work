@@ -27,6 +27,7 @@ export function renderAutomation(report,panel,{onRetryGroup}={}){
   if(item.attempt_origin)row.append(make('div','最近執行來源：'+item.attempt_origin,'automation-time'));
   if(item.scheduled_at)row.append(make('div',`最近每日排程：${format(item.scheduled_at)} · ${labels[item.scheduled_status]||'待確認'}`,'automation-time'));
   if(item.last_success_at)row.append(make('div','最近成功：'+format(item.last_success_at),'automation-time'));
+  if(item.last_failure_at){const label=item.last_failure_status==='partial'?'最近部分失敗':'最近失敗';const group=item.last_failure_group?' · '+item.last_failure_group:'';row.append(make('div',`${label}：${format(item.last_failure_at)}${group}`,'automation-time automation-failure-history'));if(item.last_failure_message)row.append(make('p',String(item.last_failure_message).slice(0,180),'automation-note automation-failure-history'));}
   for(const group of (Array.isArray(item.retry_groups)?item.retry_groups:[])){
    if(typeof group!=='string'||group.length>100||!onRetryGroup)continue;
    const retry=make('button','重新執行群組流程 · '+group,'automation-retry');retry.type='button';

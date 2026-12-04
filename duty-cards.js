@@ -57,13 +57,14 @@ function unitSection(data,fresh){
 export function renderDutyCards(data,root,{local=true,disconnected=false}={}){
  root.replaceChildren();
  if(!local){const card=element('section',undefined,'board-empty');card.append(element('h2','請在本機開啟勤務看板'),element('p','勤務與保養資料保留在安裝 MessageControl 的電腦。'));const a=element('a','開啟本機即時看板');a.href='http://127.0.0.1:8765/?view=duty';card.append(a);root.append(card);return;}
- data=data||{};const fresh=data.status==='ready'&&!disconnected;
+ data=data||{};const carryover=data.status==='carryover'&&!disconnected;const fresh=(data.status==='ready'||carryover)&&!disconnected;
  const manual=data.collection_mode==='manual_chrome'||data.collection_mode==='manual_browser'||data.collector?.phase==='manual_review';
  const stamp=new Date(data.captured_at||'');const time=Number.isFinite(stamp.getTime())?stamp.toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'尚未取得';
  const status=element('div',undefined,'board-status '+(fresh?'is-live':'is-waiting'));
- status.append(element('strong',fresh?(manual?'● Chrome 現場核對':'● 資料有效'):disconnected?'● 連線中斷':'● 等待有效資料'),element('span','來源讀取：'+time));
+ status.append(element('strong',fresh?(carryover?'● 昨日最後有效讀數':manual?'● Chrome 現場核對':'● 資料有效'):disconnected?'● 連線中斷':'● 等待有效資料'),element('span','來源讀取：'+time));
  root.append(status);
  if(!fresh)root.append(element('p',data.captured_at?'目前為歷史讀數，暫不判定已完成或漏勾。':'尚未取得勤務資料，請先完成消防系統連接。','board-warning'));
+ else if(carryover)root.append(element('p',`今日 10:00 首次採集前，暫時沿用 ${data.date||'昨日'} 最後一筆已驗證勾選狀態；勤務日期仍標示原日期，不視為今日漏勾。`,'board-warning'));
  else if(data.aged)root.append(element('p',`資料為今日較早的讀數（${data.data_age_minutes} 分鐘前），勾選狀態仍以該次讀取為準；要最新請按「立即讀取來源」。`,'board-muted'));
 
  if(fresh&&data.collection_warning)root.append(element('p','採集目前停止或失敗；保留今日上次成功核對的勾選狀態，並非即時讀數。','board-warning'));
@@ -71,7 +72,7 @@ export function renderDutyCards(data,root,{local=true,disconnected=false}={}){
  root.append(dutySection(data,fresh),unitSection(data,fresh));
 
  const stats=element('section',undefined,'board-stats');
- for(const [title,value,note] of [['勤務日期',data.date||'—','鹿野分隊'],['當日上班',fresh&&data.roster_valid?`${data.people?.length||0} 人`:'待確認',`日班 ${data.roster?.day_count??'—'} · 夜班 ${data.roster?.night_count??'—'}`],['分隊車輛',data.fleet?String(data.fleet.total||0):'待確認','包含所有車輛，不限上班保管人'],['已填異常',fresh?String(data.abnormal||0):'—','已有記錄，需另行關注']]){const card=element('article',undefined,'board-stat');card.append(element('span',title),element('strong',value),element('small',note));stats.append(card);}root.append(stats);
+ for(const [title,value,note] of [['勤務日期',data.date||'—','鹿野分隊'],[carryover?'昨日上班':'當日上班',fresh&&data.roster_valid?`${data.people?.length||0} 人`:'待確認',`日班 ${data.roster?.day_count??'—'} · 夜班 ${data.roster?.night_count??'—'}`],['分隊車輛',data.fleet?String(data.fleet.total||0):'待確認','包含所有車輛，不限上班保管人'],['已填異常',fresh?String(data.abnormal||0):'—','已有記錄，需另行關注']]){const card=element('article',undefined,'board-stat');card.append(element('span',title),element('strong',value),element('small',note));stats.append(card);}root.append(stats);
 
  /* 當日上班名單：標題不帶括號 */
  const roster=element('section',undefined,'board-roster');
