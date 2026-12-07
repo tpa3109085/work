@@ -3,11 +3,12 @@ export function readImages(rows){
 }
 export function isImageMetadata(row){return row.subject==='MessageControl 圖片來源 v1'&&row.task==='LINE 圖片預覽（系統資料）';}
 export function renderImages(images,panel,{link}={}){
+ const integrated=panel.dataset?.flow==='line-image-download';
  const openKeys=new Set([...panel.querySelectorAll('details[open][data-disclosure]')].map(x=>x.dataset.disclosure));
  const reveal=(details,key)=>{details.dataset.disclosure=key;details.open=openKeys.has(key);};
  const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
  const labels={success:'分析完成',pending:'待分析',ocr_ready:'等待圖文合併分析',error:'分析失敗',needs_link:'待配對消息時間',excluded:'不在分析範圍',reference:'參考圖片（已略過）'};
- const summary=el('summary',`LINE 圖片與辨識 · ${images.length} 張`);
+ const summary=el(integrated?'h3':'summary',`${integrated?'圖片與辨識結果':'LINE 圖片與辨識'} · ${images.length} 張`,integrated?'image-gallery-heading':undefined);
  const hint=el('p','依 LINE 訊息時間分析；文字辨識可能有誤，請對照圖片核對期限。','task-note');
  const grid=el('div',undefined,'image-grid');
  for(const item of images){
@@ -30,5 +31,12 @@ export function renderImages(images,panel,{link}={}){
   }
   grid.append(card);
  }
- panel.replaceChildren(summary,hint,grid);
+ if(integrated){
+  panel.dataset.imageCount=String(images.length);
+  let content=panel.querySelector('.image-gallery');
+  if(!content){content=el('div',undefined,'image-gallery');panel.append(content);}
+  content.replaceChildren(summary,hint,grid);
+  if(!images.length)content.append(el('p','目前沒有可顯示的圖片；完成下載與同步後會顯示於此。','task-note image-empty'));
+  const count=panel.querySelector('.automation-image-count');if(count)count.textContent=images.length+' 張';
+ }else panel.replaceChildren(summary,hint,grid);
 }

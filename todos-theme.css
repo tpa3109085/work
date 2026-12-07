@@ -28,7 +28,7 @@
 .todos-page .stat small{color:#4d657c}.todos-page .stat span{font-weight:650}
 .todos-page .panel,.todos-page .images-panel,.todos-page .automation-panel{box-shadow:0 5px 18px #18354b06;border-radius:16px}
 .todos-page #remoteControl{background:#eff9f5;border-color:#bdded0;border-left:5px solid #36866b}.todos-page #remoteControl summary{color:#24654f}
-.todos-page #imagesPanel{background:#f6f2fc;border:1px solid #ded1ef;border-left:5px solid #9376b7;padding:17px}.todos-page #imagesPanel>summary{color:#614386}
+.todos-page #imagesPanel{background:#eff5fd;border:1px solid #ccdcf1;border-left:5px solid #618bbe;padding:17px}.todos-page #imagesPanel>summary{color:#345f92}
 .todos-page #automationPanel{background:#eff5fd;border:1px solid #ccdcf1;border-left:5px solid #618bbe}.todos-page #automationPanel>summary{color:#345f92}
 .todos-page #groupSettingsPanel{background:#fff8ed;border-color:#ecdbb8;border-left:5px solid #b78a39}.todos-page #groupSettingsPanel>summary{color:#795a25}
 .todos-page .task-list-panel{border-color:#c9d9ea;border-top:5px solid #527caa;background:#fff}.todos-page #taskListTitle{color:#214d78;font-size:24px}

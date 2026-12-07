@@ -2,20 +2,22 @@ import {calendarEventUrl} from './calendar.js?v=20261127-entry-repair3';
 import {LocalCloud} from './local.js?v=20261127-entry-repair3';
 import {GroupSettings,readRegistry,bindGroupSettingsLink} from './groups.js?v=20261203-group-failure1';
 import {RemoteControl} from './remote.js?v=20261204-board-cross-failure1';
-import {matchesSource,renderSourceOptions} from './sources.js?v=20261127-entry-repair3';
+import {matchesSource,renderSourceOptions} from './sources.js?v=20261207-work-platform1';
 import {renderOriginal} from './originals.js?v=20261127-entry-repair3';
-import {readImages,renderImages} from './images.js?v=20261127-entry-repair3';
+import {readImages,renderImages} from './images.js?v=20261207-work-platform1';
 import {inDueWindow,matchesDueFilter} from './tracking.js?v=20261203-urgent1';
-import {readAutomation,renderAutomation} from './automation.js?v=20261204-board-cross-failure1';
+import {readAutomation,renderAutomation} from './automation.js?v=20261207-work-platform1';
+import {prepareImagePanel} from './panel-layout.js?v=20261207-work-platform1';
 import {selectDashboardView} from './dashboard.js?v=20261203-urgent1';
 import {AssignmentDrafts,sortTasks,resetFilters} from './workspace.js?v=20261203-urgent1';
 import {paintUrgency,renderUrgencySummary} from './urgency.js?v=20261203-urgent1';
 import config from './config.js?v=20261127-entry-repair3';
 import {Cloud} from './api.js?v=20261127-entry-repair3';
 import {deadline,mergeRows,validDate,validTime} from './core.js?v=20261127-entry-repair3';
-import {applyCrossMatches} from './cross-match.js?v=20261204-board-cross-failure1';
+import {applyCrossMatches,updateLinkedKeys} from './cross-match.js?v=20261207-work-platform1';
 const $=id=>document.getElementById(id);
 bindGroupSettingsLink($('groupSettingsLink'),$('groupSettingsPanel'));
+prepareImagePanel();
 // Older open tabs may have cached markup while loading a newer entry module.
 if($('status')&&![...$('status').options].some(option=>option.value==='24小時內到期')){
  const option=document.createElement('option');option.textContent='24小時內到期';$('status').append(option);
@@ -23,7 +25,7 @@ if($('status')&&![...$('status').options].some(option=>option.value==='24小時�
 if(!$('urgencySortNote')&&$('sort')){
  const note=document.createElement('p');note.id='urgencySortNote';note.className='urgency-sort-note';note.textContent='急迫事項優先：已逾期 → 24 小時內到期 → 其他事項；同類別依截止時間排序。';$('sort').closest('.toolbar').after(note);
 }
-if($('appVersion'))$('appVersion').textContent='主畫面版 · 20261204-board-cross-failure1';
+if($('appVersion'))$('appVersion').textContent='主畫面版 · 20261205-email-line-merge1';
 let remote,groupControls;
 let removedSources=[];
 let cloud,all=[],editing=null,busy=false;
@@ -33,7 +35,33 @@ try{cloud=['127.0.0.1','localhost'].includes(location.hostname)?new LocalCloud()
 if(cloud){remote=new RemoteControl(cloud,$('remoteControl'));groupControls=new GroupSettings(cloud,$('groupSettingsPanel'),registry=>{removedSources=registry.removed||[];renderSourceOptions($('source'),all,removedSources);if(!document.activeElement?.matches('textarea,input'))render();});remote.onRegistry=registry=>groupControls.update(registry);setInterval(()=>{if(!document.hidden)remote.refresh();},5000);if(cloud.local){$('localShortcut').hidden=true;$('loginPanel').hidden=true;$('workspace').hidden=false;}}
 function showLogin(){all=[];galleryRows=[];galleryLoaded=false;galleryOwner=null;renderImages([], $('imagesPanel'));$('rows').replaceChildren();$('workspace').hidden=true;$('loginPanel').hidden=false;}
 function node(tag,text,className){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(className)e.className=className;return e;}
-function original(row){const details=node('details',undefined,'original');const summary=node('summary','查看原文');const content=node('div',undefined,'original-content');const draw=()=>renderOriginal(content,row.original_text,{task:row.task,priority:row.priority,assigned_to:row.assigned_to,deadline:row.deadline.display,completed:row.completed,assignment:row.assignment});draw();let loading=false;details.addEventListener('toggle',async()=>{if(!details.open||row.original_text||loading)return;loading=true;content.textContent='正在載入原文……';try{row.original_text=await cloud.original(row.todo_key);draw();}catch(error){content.textContent=error.message;}finally{loading=false;}});details.append(summary,content);return details;}
+function original(row){
+ const details=node('details',undefined,'original'),summary=node('summary',row.sources?.length>1?'查看郵件／LINE 原文':'查看原文');
+ if(row.sources?.length>1){
+  for(const source of row.sources){
+   const section=node('section',undefined,'cross-source-original'),heading=node('h4',`${source.source_type==='LINE'?'LINE':'郵件'} · ${source.subject||'無主旨'}`);
+   section.append(heading,node('p',source.task,'task-note'));
+   if(source.source_url){const link=node('a',source.source_type==='LINE'?'開啟 LINE 原文':'開啟原始郵件');link.href=source.source_url;link.target='_blank';link.rel='noopener noreferrer';section.append(link);}
+   const disclosure=node('details'),label=node('summary','載入來源原文'),content=node('div',undefined,'original-content');
+   let loading=false,loaded=false;
+   disclosure.addEventListener('toggle',async()=>{
+    if(!disclosure.open||loaded||loading)return;
+    loading=true;content.textContent='正在載入原文……';
+    try{source.original_text=await cloud.original(source.todo_key);renderOriginal(content,source.original_text,{task:row.task,priority:row.priority,assigned_to:row.assigned_to,deadline:row.deadline.display,completed:row.completed,assignment:row.assignment});loaded=true;}
+    catch(error){content.textContent=error.message;}
+    finally{loading=false;}
+   });
+   disclosure.append(label,content);section.append(disclosure);details.append(section);
+  }
+ }else{
+  const content=node('div',undefined,'original-content');
+  renderOriginal(content,row.original_text,{task:row.task,priority:row.priority,assigned_to:row.assigned_to,deadline:row.deadline.display,completed:row.completed,assignment:row.assignment});
+  let loading=false;
+  details.addEventListener('toggle',async()=>{if(!details.open||row.original_text||loading)return;loading=true;content.textContent='正在載入原文……';try{row.original_text=await cloud.original(row.todo_key);renderOriginal(content,row.original_text,{task:row.task,priority:row.priority,assigned_to:row.assigned_to,deadline:row.deadline.display,completed:row.completed,assignment:row.assignment});}catch(error){content.textContent=error.message;}finally{loading=false;}});
+  details.append(content);
+ }
+ details.prepend(summary);return details;
+}
 function assignment(row){
  const cell=node('td',undefined,'assignment');const editor=node('textarea',undefined,'assignment-editor');editor.value=drafts.value(row.todo_key,row.assignment);editor.maxLength=2000;editor.setAttribute('aria-label','交辦情形');editor.placeholder='例如：已交辦、追蹤中、待回覆';
  const actions=node('div',undefined,'assignment-actions'),save=node('button','保存','secondary small'),cancel=node('button','還原','secondary small'),status=node('span',undefined,'assignment-status');status.setAttribute('aria-live','polite');
@@ -42,7 +70,7 @@ function assignment(row){
  cancel.addEventListener('click',()=>{drafts.discard(row.todo_key);editor.value=row.assignment;sync();});
  save.addEventListener('click',async()=>{
   const value=editor.value.trim();editor.value=value;drafts.set(row.todo_key,value,row.assignment);editor.disabled=save.disabled=cancel.disabled=true;status.textContent='正在保存……';
-  try{await cloud.setAssignment(row.todo_key,value);drafts.saved(row.todo_key,value);row.assignment=value;const current=all.find(x=>x.todo_key===row.todo_key);if(current)current.assignment=value;$('saveNotice').textContent='交辦情形已保存';sync();await load();}
+  try{await updateLinkedKeys(row,key=>cloud.setAssignment(key,value));drafts.saved(row.todo_key,value);row.assignment=value;const current=all.find(x=>x.todo_key===row.todo_key);if(current)current.assignment=value;$('saveNotice').textContent='交辦情形已保存';sync();await load();}
   catch(e){status.textContent='保存失敗，輸入內容已保留：'+e.message;status.dataset.state='error';$('error').textContent=e.message;}
   finally{editor.disabled=false;save.disabled=cancel.disabled=!drafts.has(row.todo_key);}
  });
@@ -55,19 +83,20 @@ function render(){
  $('deadlineTracking').replaceChildren(...[['7 日內到期','next7'],['明日到期','tomorrow']].map(([label,view])=>{const card=node('button',undefined,'stat stat-'+view);card.type='button';card.dataset.view=view;card.append(node('span',label),node('strong',String(all.filter(x=>inDueWindow(x,view)).length)),node('small','點選查看相關事項 ↗'));card.addEventListener('click',()=>selectDashboard(view));return card;}));
  renderUrgencySummary($('reminders'),all,selectDashboard,now);
  const query=$('search').value.toLowerCase().trim();
- const rows=sortTasks(all.filter(x=>matchesSource(x,$('source').value)&&(!$('priority').value||x.priority===$('priority').value)&&matchesDueFilter(x,$('status').value)&&(!$('completion').value||(x.completed?$('completion').value==='done':$('completion').value==='pending'))&&(!query||[x.task,x.subject,x.assigned_to,x.assignment].join(' ').toLowerCase().includes(query))),$('sort').value,now);
+ const rows=sortTasks(all.filter(x=>matchesSource(x,$('source').value)&&(!$('priority').value||x.priority===$('priority').value)&&matchesDueFilter(x,$('status').value)&&(!$('completion').value||(x.completed?$('completion').value==='done':$('completion').value==='pending'))&&(!query||[x.task,x.subject,x.assigned_to,x.assignment,...(x.sources||[]).flatMap(source=>[source.subject,source.task])].join(' ').toLowerCase().includes(query))),$('sort').value,now);
  $('urgencySortNote').hidden=$('sort').value!=='urgency';
  $('filterSummary').textContent=[$('completion').selectedOptions[0]?.textContent,$('source').selectedOptions[0]?.textContent,$('status').selectedOptions[0]?.textContent].filter(Boolean).join(' · ');
  $('resultCount').textContent=`顯示 ${rows.length} 項 · 共 ${all.length} 項待辦`;
  $('empty').hidden=!!rows.length;
  $('rows').replaceChildren(...rows.map(x=>{
   const row=node('tr',undefined,x.completed?'done':x.deadline.status==='已逾期'?'overdue-row':x.deadline.status==='今天到期'?'today-row':'');row.dataset.todoKey=x.todo_key;const check=node('input',undefined,'check');check.type='checkbox';check.checked=x.completed;check.setAttribute('aria-label','標記完成');
-  check.addEventListener('change',async()=>{check.disabled=true;try{await cloud.complete(x.todo_key,check.checked);await load();}catch(e){check.checked=x.completed;$('error').textContent=e.message;}finally{check.disabled=false;}});
+  check.addEventListener('change',async()=>{check.disabled=true;try{await updateLinkedKeys(x,key=>cloud.complete(key,check.checked));await load();}catch(e){check.checked=x.completed;$('error').textContent=e.message;}finally{check.disabled=false;}});
   const completed=node('td');completed.append(check);const priority=node('td',x.priority,'priority '+x.priority);
   const task=node('td',undefined,'task');const source=original(x);const title=node('button',x.task,'task-title task-link');title.type='button';title.setAttribute('aria-expanded','false');title.addEventListener('click',()=>{source.open=!source.open;title.setAttribute('aria-expanded',String(source.open));});source.addEventListener('toggle',()=>title.setAttribute('aria-expanded',String(source.open)));
-  const noteDiv=node('div',`${x.source_type} · ${x.subject||''}`,'task-note');
+  const noteDiv=node('div',x.sources?.length>1?`郵件 + LINE · ${x.sources.map(source=>source.subject).filter(Boolean).join('／')}`:`${x.source_type} · ${x.subject||''}`,'task-note');
   if(x.cross_match){
-    const badge=node('span',` [🔗 跨來源對應: ${x.cross_match.source}]`,'cross-match-badge');
+    const text=x.cross_match.state==='merged'?'已合併為同一管制事項':`疑似同一管制事項，待核對（相似度 ${Math.round(x.cross_match.similarity*100)}%）`;
+    const badge=node('span',` [🔗 ${text}]`,'cross-match-badge');
     badge.style.color='#0284c7';
     badge.style.fontSize='12px';
     noteDiv.append(badge);
@@ -102,7 +131,7 @@ async function load({reconcile=false}={}){
  catch(e){if(!cloud.session())showLogin();$('loginError').textContent=$('error').textContent=e.message;}
 }
 function syncGalleryScope(){const owner=cloud.session()?.user?.id||'session';if(owner!==galleryOwner){galleryOwner=owner;galleryRows=[];galleryLoaded=false;}}
-function renderGallery(){const panel=$('imagesPanel');renderImages(readImages(galleryRows),panel);if(!galleryLoaded)panel.querySelector('summary').textContent='LINE 圖片與辨識 · 點開載入';}
+function renderGallery(){const panel=$('imagesPanel');renderImages(readImages(galleryRows),panel);if(!galleryLoaded){const heading=panel.querySelector('.image-gallery-heading');if(heading)heading.textContent='圖片與辨識結果 · 點開後載入';const count=panel.querySelector('.automation-image-count');if(count)count.textContent='點開載入';const empty=panel.querySelector('.image-empty');if(empty)empty.hidden=true;}}
 async function loadGallery(){
  if(cloud.local||!cloud.session()||document.hidden)return;syncGalleryScope();const owner=galleryOwner;
  try{const rows=await cloud.images();if(owner!==galleryOwner)return;galleryRows=rows;galleryLoaded=true;renderGallery();}
@@ -123,7 +152,7 @@ async function saveDeadline(mode,clear=false){
  if(!editing||busy)return;const day=clear?null:$('deadlineDate').value||null,clock=clear?null:$('deadlineTime').value||null;
  if(mode==='manual'&&!clear&&(!validDate(day)||(clock&&!validTime(clock)))){$('deadlineError').textContent='請選擇有效日期與時間。';return;}
  busy=true;const buttons=[...$('deadlineDialog').querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);
- try{await cloud.setDeadline(editing.todo_key,mode,mode==='manual'?day:null,mode==='manual'?clock:null);editing=null;$('deadlineDialog').close();await load();}
+ try{await updateLinkedKeys(editing,key=>cloud.setDeadline(key,mode,mode==='manual'?day:null,mode==='manual'?clock:null));editing=null;$('deadlineDialog').close();await load();}
  catch(e){$('deadlineError').textContent=e.message;}finally{busy=false;buttons.forEach(b=>b.disabled=false);}
 }
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginButton').disabled=true;$('loginError').textContent='';try{await cloud.login($('email').value.trim(),$('password').value);$('password').value='';await load();}catch(error){$('loginError').textContent=error.message;}finally{$('loginButton').disabled=false;}});
@@ -133,7 +162,7 @@ for(const id of ['source','priority','status','completion','sort'])$(id).addEven
 $('saveDeadline').addEventListener('click',()=>saveDeadline('manual'));$('resetDeadline').addEventListener('click',()=>saveDeadline('analysis'));$('clearDeadline').addEventListener('click',()=>saveDeadline('manual',true));
 $('cancelDeadline').addEventListener('click',()=>{if(!busy){editing=null;$('deadlineDialog').close();load();}});$('deadlineDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();else editing=null;});
 if(cloud?.session()){load();if(!document.hidden)remote?.refresh();}setInterval(()=>{if(!document.hidden&&cloud?.session()&&!editing)load();},120000);
-const BUILD='20261204-board-cross-failure1';
+const BUILD='20261205-email-line-merge1';
 async function resumeHomeScreen(){
  refreshUrgentDeadlines();
  if(document.hidden||editing||drafts.size||document.activeElement?.matches('input,textarea'))return;
