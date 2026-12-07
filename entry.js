@@ -1,5 +1,5 @@
 // 入口分流：預設顯示卡片入口；?view=todos 進管制事項；?view=duty 進即時看板；?view=odis 進公文系統
-const VERSION = '20261204-board-cross-failure1';
+const VERSION = '20261205-duty-item-status1';
 const params = new URLSearchParams(location.search);
 const view = params.get('view');
 
@@ -11,6 +11,10 @@ if (view === 'duty' || location.hash === '#firemisSection') {
   location.replace('./odis.html?v=20261201-odis-progress1');
 } else if (view === 'todos') {
   document.body.className = 'todos-page';
+  const automationStyle=document.querySelector('link[href*="automation.css"]');
+  if(automationStyle)automationStyle.href=`./automation.css?v=${VERSION}`;
+  const todosStyle=document.querySelector('link[href*="todos-theme.css"]');
+  if(todosStyle)todosStyle.href=`./todos-theme.css?v=${VERSION}`;
   if (!document.querySelector('link[href*="urgency.css"]')) {
     const style = document.createElement('link'); style.rel = 'stylesheet';
     style.href = `./urgency.css?v=${VERSION}`; document.head.append(style);

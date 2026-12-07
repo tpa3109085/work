@@ -1,7 +1,27 @@
 import {traditionalUi} from './locale.js?v=20261127-entry-repair3';
-const labels={checked:'已勾選',partial:'部分未勾選',unchecked:'未勾選',unknown:'待確認',no_items:'無對應項目'};
+const labels={checked:'已勾選',partial:'部分未勾選',partial_unknown:'部分待確認',unchecked:'未勾選',unknown:'待確認',no_items:'無對應項目',na:'不適用'};
 const element=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const displayTime=value=>{const d=new Date(value||'');return Number.isFinite(d.getTime())?d.toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'—';};
+
+export function maintenanceItemState(item,fresh){
+ if(!fresh)return 'unknown';
+ if(item?.applicable===false)return 'na';
+ if(item?.checked===true)return 'checked';
+ if(item?.checked===false)return 'unchecked';
+ return 'unknown';
+}
+
+export function maintenanceGroupState(items,fresh,sourceStatus,sourceUnknown=0){
+ if(!fresh)return 'unknown';
+ const active=items.filter(item=>item?.applicable!==false);
+ if(!active.length)return 'no_items';
+ if(sourceStatus==='unknown'&&!(sourceUnknown>0))return 'unknown';
+ const states=active.map(item=>maintenanceItemState(item,true));
+ if(states.includes('unknown'))return states.some(state=>state!=='unknown')?'partial_unknown':'unknown';
+ if(states.every(state=>state==='checked'))return 'checked';
+ if(states.every(state=>state==='unchecked'))return 'unchecked';
+ return 'partial';
+}
 
 /* 自動採集狀態：精簡為單行摘要 + 可展開細節，不再佔用大面積版面 */
 function collectionBar(data,fresh,manual){
@@ -83,9 +103,10 @@ export function renderDutyCards(data,root,{local=true,disconnected=false}={}){
  const fleetSection=element('section',undefined,'board-category board-vehicles');fleetSection.append(element('h2','車輛｜全分隊車輛保養'));
  const fleetGrid=element('div',undefined,'board-people');const fleet=data.fleet;
  if(!fleet)fleetSection.append(element('p','全分隊車輛資料待服務更新或下一次採集，不以部分上班人員車輛代替。','board-warning'));
+ if(fresh&&fleet?.status==='unknown')fleetSection.append(element('p','部分車輛來源待確認；下列項目依各自明確讀數顯示。','board-warning'));
  for(const vehicle of fleet?.items||[]){
   const card=element('article',undefined,'board-person');card.append(element('h3',vehicle.name||'車輛'),element('p',vehicle.code||'—'));
-  const state=!fresh||fleet.status==='unknown'?'unknown':vehicle.checked===true?'checked':vehicle.checked===false?'unchecked':'unknown';card.append(element('p',labels[state],'board-badge state-'+state));
+  const state=maintenanceItemState(vehicle,fresh);card.append(element('p',labels[state],'board-badge '+(state==='na'?'state-no_items':'state-'+state)));
   if(vehicle.abnormal&&fresh)card.append(element('p','已填異常，請關注','board-warning'));if(vehicle.note)card.append(element('small',vehicle.note));fleetGrid.append(card);
  }fleetSection.append(fleetGrid);root.append(fleetSection);
 
@@ -94,11 +115,11 @@ export function renderDutyCards(data,root,{local=true,disconnected=false}={}){
  for(const person of data.people||[]){
   const group=person.equipment||{},items=(group.items||[]).filter(x=>/火[搶抢]/.test(x.name||''));
   const card=element('article',undefined,'board-person');card.append(element('h2',person.person));
-  let state=!fresh?'unknown':!items.length?'no_items':group.status==='unknown'?'unknown':items.some(x=>x.checked!==true&&x.checked!==false)?'unknown':items.every(x=>x.checked===true)?'checked':items.every(x=>x.checked===false)?'unchecked':'partial';
+  const state=maintenanceGroupState(items,fresh,group.status,group.unknown);
   card.append(element('span',labels[state],'board-badge state-'+state));
   if(!items.length)card.append(element('p',fresh?'無對應火搶個人裝備':'等待火搶裝備資料','board-muted'));
   const section=element('section',undefined,'board-maintenance'),list=element('ul');
-  for(const asset of items){const assetState=!fresh||group.status==='unknown'?'unknown':asset.applicable===false?'na':asset.checked===true?'checked':asset.checked===false?'unchecked':'unknown';
+  for(const asset of items){const assetState=maintenanceItemState(asset,fresh);
    const line=element('li',undefined,'asset-'+assetState);line.append(element('span',`${asset.name||''}${asset.code?' · '+asset.code:''}`),element('strong',assetState==='na'?'不適用':labels[assetState]));if(asset.note)line.append(element('small',asset.note));list.append(line);
   }section.append(list);card.append(section);grid.append(card);
  }gearSection.append(grid);root.append(gearSection);

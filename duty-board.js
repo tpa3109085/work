@@ -1,5 +1,5 @@
 import {traditionalUi} from './locale.js?v=20261127-entry-repair3';
-import {renderDutyCards} from './duty-cards.js?v=20261204-board-cross-failure1';
+import {renderDutyCards} from './duty-cards.js?v=20261205-duty-item-status1';
 import {renderIcare} from './icare.js?v=20261127-entry-repair3';
 import {Cloud} from './api.js?v=20261127-entry-repair3';
 import config from './config.js?v=20261127-entry-repair3';
