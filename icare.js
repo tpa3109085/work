@@ -1,4 +1,7 @@
 /* iCare「今日未填報」：只顯示鹿野分隊 */
+const ICARE_SOURCE_NAME='iCare';
+const ICARE_SOURCE_URL='ttfd-icare.netlify.app';
+
 const element=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 
 export function renderIcare(data,root){
@@ -81,7 +84,7 @@ export function renderIcare(data,root){
   section.append(detail);
  }
 
- section.append(element('p','資料來源：iCare（ttfd-icare.netlify.app）· 只讀取，不代填、不寫入。','board-note'));
+ section.append(element('p',`資料來源：${ICARE_SOURCE_NAME}（${ICARE_SOURCE_URL}）· 只讀取，不代填、不寫入。`,'board-note'));
  root.append(section);
  return refresh;
 }

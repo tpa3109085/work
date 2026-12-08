@@ -1,23 +1,30 @@
 // Effective deadlines are interpreted in Taipei time, independently of the device's zone.
 export const URGENT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const CLOCK_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MINUTES_PER_HOUR = 60;
+const MINUTES_PER_DAY = 1440;
+const OVERDUE_KIND = 'overdue';
+const SOON_KIND = 'soon';
+
 export function dueInstant(row) {
  const effective = row.deadline;
  const day = effective ? effective.day : row.deadline_date ?? row.due;
  const clock = effective ? effective.clock : row.deadline_time;
- if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '')) return NaN;
+ if (!DATE_PATTERN.test(day || '')) return NaN;
  const date = new Date(day + 'T00:00:00Z');
  if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== day) return NaN;
- if (clock && !/^([01]\d|2[0-3]):[0-5]\d$/.test(clock)) return NaN;
+ if (clock && !CLOCK_PATTERN.test(clock)) return NaN;
  return Date.parse(`${day}T${clock ? clock + ':00' : '23:59:59'}+08:00`);
 }
 
 export function taskUrgency(row, now = new Date()) {
  const due = dueInstant(row), remaining = due - Number(now);
  if (row.completed || !Number.isFinite(remaining)) return {kind: '', rank: 2, label: '', due, remaining};
- const kind = remaining < 0 ? 'overdue' : remaining <= URGENT_WINDOW_MS ? 'soon' : '';
+ const kind = remaining < 0 ? OVERDUE_KIND : remaining <= URGENT_WINDOW_MS ? SOON_KIND : '';
  const minutes = Math.max(1, Math.ceil(Math.abs(remaining) / 60000));
- const days = Math.floor(minutes / 1440), hours = Math.floor(minutes % 1440 / 60), rest = minutes % 60;
+ const days = Math.floor(minutes / MINUTES_PER_DAY), hours = Math.floor(minutes % MINUTES_PER_DAY / MINUTES_PER_HOUR), rest = minutes % MINUTES_PER_HOUR;
  const duration = days ? `${days} 天${hours ? ` ${hours} 小時` : ''}` : hours ? `${hours} 小時${rest ? ` ${rest} 分` : ''}` : `${minutes} 分`;
  const label = kind === 'overdue' ? `已逾期 · ${duration}` : kind === 'soon' ? `24 小時內到期 · ${remaining === 0 ? '現在截止' : '剩 ' + duration}` : '';
  return {kind, rank: kind === 'overdue' ? 0 : kind === 'soon' ? 1 : 2, label, due, remaining};

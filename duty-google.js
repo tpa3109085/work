@@ -3,6 +3,11 @@ const LABELS = {
   trip:'出差', personal:'事假', sick:'病假', bereavement:'喪假',
   credit:'其他核定計入', custom:'個別調整'
 };
+const PERSON_HASH_NAMESPACE='messagecontrol-duty-person-v1|';
+const EVENT_HASH_NAMESPACE='messagecontrol-duty-event-v1|';
+const GOOGLE_CALENDAR_RENDER_URL='https://calendar.google.com/calendar/render';
+const CALENDAR_TIME_ZONE='Asia/Taipei';
+const OUTSIDE_PATTERN=/^out(16|17|18|19|20)$/;
 
 async function hash(value) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -23,12 +28,12 @@ export async function dutyGoogleEvents(snapshot) {
   if (month<1 || month>12) throw Error('勤休月份無效。');
   const count=new Date(Date.UTC(year,month,0)).getUTCDate();
   if (!Array.isArray(snapshot.days) || snapshot.days.length!==count) throw Error('當月勤休尚未完整載入。');
-  const personKey=await hash('messagecontrol-duty-person-v1|'+name.toLocaleLowerCase('zh-TW'));
+  const personKey=await hash(PERSON_HASH_NAMESPACE+name.toLocaleLowerCase('zh-TW'));
   const events=[];
   for (let index=0;index<count;index++) {
     const day=snapshot.days[index],date=snapshot.month+'-'+String(index+1).padStart(2,'0');
     if (day.date!==date) throw Error('勤休日期缺漏或重複，請重新載入月份。');
-    const label=LABELS[day.type] || (/^out(16|17|18|19|20)$/.test(day.type)?'外宿（'+day.type.slice(3)+':00 下班）':null);
+    const label=LABELS[day.type] || (OUTSIDE_PATTERN.test(day.type)?'外宿（'+day.type.slice(3)+':00 下班）':null);
     if (!label) throw Error('勤休類型無法識別，請確認 '+date+' 的設定。');
     const description=[
       '個人勤休月曆',
@@ -41,7 +46,7 @@ export async function dutyGoogleEvents(snapshot) {
       day.note?'備註 '+day.note:''
     ].filter(Boolean).join('\n');
     events.push({
-      id:'mc'+await hash('messagecontrol-duty-event-v1|'+personKey+'|'+date),
+      id:'mc'+await hash(EVENT_HASH_NAMESPACE+personKey+'|'+date),
       summary:name+' · '+label,
       description,
       start:{date},end:{date:nextDay(date)},
@@ -56,9 +61,9 @@ export const GOOGLE_CALENDAR_URL='https://calendar.google.com/calendar/';
 export function googleDraftUrl(event) {
   const day=event?.start?.date;
   if (!day || nextDay(day)!==event.end?.date) throw Error('行程日期不完整，請重新選擇勤休日期。');
-  const url=new URL('https://calendar.google.com/calendar/render');
+   const url=new URL(GOOGLE_CALENDAR_RENDER_URL);
   url.searchParams.set('action','TEMPLATE');
-  url.searchParams.set('ctz','Asia/Taipei');
+   url.searchParams.set('ctz',CALENDAR_TIME_ZONE);
   url.searchParams.set('text',event.summary);
   url.searchParams.set('details',event.description);
   url.searchParams.set('dates',day.replaceAll('-','')+'/'+event.end.date.replaceAll('-',''));

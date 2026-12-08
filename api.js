@@ -1,10 +1,14 @@
-import {REMOTE_KEYS} from './remote.js?v=20261127-entry-repair3';
-import {validateConfig} from './core.js?v=20261127-entry-repair3';
-import {HIDDEN_SOURCE_NOTE} from './originals.js?v=20261127-entry-repair3';
-import {BOARD_KEY,BOARD_KIND} from './board-data.js?v=20261127-entry-repair3';
+import {REMOTE_KEYS} from './remote.js?v=20261208-code-review1';
+import {validateConfig} from './core.js?v=20261208-code-review1';
+import {HIDDEN_SOURCE_NOTE} from './originals.js?v=20261208-code-review1';
+import {BOARD_KEY,BOARD_KIND} from './board-data.js?v=20261208-code-review1';
 const IMAGE_SUBJECT='MessageControl 圖片來源 v1';
 const TODO_FIELDS='todo_key,task,subject,source_type,assigned_to,priority,analysis_date,analysis_time,analysis_note,source_completed,synced_at';
 const STATE_FIELDS='todo_key,completed,completed_updated_at,deadline_mode,manual_date,manual_time,deadline_updated_at,assignment_status,assignment_updated_at';
+const ORIGINAL_CACHE_LIMIT=24;
+const RECONCILE_INTERVAL_MS=600000;
+const BULK_PAGE_SIZE=500;
+const MISSING_PAGE_SIZE=100;
 export class Cloud{
  constructor(config,storage=localStorage,fetcher=globalThis.fetch.bind(globalThis)){Object.assign(this,validateConfig(config));this.storage=storage;this.fetcher=fetcher;this.storageKey='messagecontrol-auth:'+this.url;this.refreshing=null;this.responseTimes=new WeakMap();}
  session(){try{return JSON.parse(this.storage.getItem(this.storageKey)||'null');}catch{return null;}}
@@ -62,7 +66,7 @@ export class Cloud{
   const todoBase='/rest/v1/mc_cloud_todos?subject=neq.MessageControl%20ODIS%20v1&subject=neq.'+encodeURIComponent(IMAGE_SUBJECT)+'&todo_key=not.in.('+excluded+')';
   const stateBase='/rest/v1/mc_cloud_state?todo_key=not.in.('+excluded+')';
   const responseTimes=[];
-  const readAll=async query=>{const rows=[];for(let offset=0;;offset+=500){const batch=await this.request(query+'&order=todo_key&limit=500&offset='+offset);const at=this.responseTimes.get(batch);if(Number.isFinite(at))responseTimes.push(at);rows.push(...batch);if(batch.length<500)return rows;}};
+  const readAll=async query=>{const rows=[];for(let offset=0;;offset+=BULK_PAGE_SIZE){const batch=await this.request(query+'&order=todo_key&limit='+BULK_PAGE_SIZE+'&offset='+offset);const at=this.responseTimes.get(batch);if(Number.isFinite(at))responseTimes.push(at);rows.push(...batch);if(batch.length<BULK_PAGE_SIZE)return rows;}};
   // Prefer server response time with a two-second overlap. If Date is not
   // exposed by CORS, use strict returned-row timestamps to avoid reloading a
   // complete bulk import whose rows all have the same update time.
@@ -75,12 +79,12 @@ export class Cloud{
   for(const row of stateChanges)states.set(row.todo_key,row);
   let reconciledAt=previous?.reconciledAt||Date.now();
   // Key-only reconciliation detects deletions without downloading text again.
-  if(previous&&(reconcile||Date.now()-reconciledAt>=600000)){
+  if(previous&&(reconcile||Date.now()-reconciledAt>=RECONCILE_INTERVAL_MS)){
    const [todoKeys,stateKeys]=await Promise.all([readAll(todoBase+'&select=todo_key'),readAll(stateBase+'&select=todo_key')]);
    for(const [map,keys] of [[todos,todoKeys],[states,stateKeys]]){const keep=new Set(keys.map(r=>r.todo_key));for(const key of map.keys())if(!keep.has(key))map.delete(key);}
    // Fetch keys newly discovered without timestamps as well.
    const missingTodos=todoKeys.filter(r=>!todos.has(r.todo_key)),missingStates=stateKeys.filter(r=>!states.has(r.todo_key));
-   const fetchMissing=async(base,columns,keys,map)=>{for(let n=0;n<keys.length;n+=100){const rows=await readAll(base+'&select='+columns+'&todo_key=in.('+keys.slice(n,n+100).map(r=>r.todo_key).join(',')+')');for(const row of rows)map.set(row.todo_key,row);}};
+   const fetchMissing=async(base,columns,keys,map)=>{for(let n=0;n<keys.length;n+=MISSING_PAGE_SIZE){const rows=await readAll(base+'&select='+columns+'&todo_key=in.('+keys.slice(n,n+MISSING_PAGE_SIZE).map(r=>r.todo_key).join(',')+')');for(const row of rows)map.set(row.todo_key,row);}};
    await Promise.all([fetchMissing(todoBase,TODO_FIELDS,missingTodos,todos),fetchMissing(stateBase,STATE_FIELDS,missingStates,states)]);reconciledAt=Date.now();
   }
   const newest=(rows,fields,old)=>{let best=old;for(const row of rows)for(const f of fields)if(Number.isFinite(Date.parse(row[f]))&&(!best||Date.parse(row[f])>Date.parse(best)))best=row[f];return best;};
@@ -111,7 +115,7 @@ export class Cloud{
   const rows=await this.request('/rest/v1/mc_cloud_todos?todo_key=eq.'+encodeURIComponent(key)+'&select=original_text,synced_at&limit=1');this.checkScope(owner);
   if(!rows.length)throw Error('找不到原文或目前帳號無權讀取');
   this.versions.set(key,rows[0].synced_at);this.originals.set(key,{version:rows[0].synced_at,value:rows[0].original_text||''});
-  if(this.originals.size>24)this.originals.delete(this.originals.keys().next().value);
+  if(this.originals.size>ORIGINAL_CACHE_LIMIT)this.originals.delete(this.originals.keys().next().value);
   return rows[0].original_text||'';
  }
  async images(){

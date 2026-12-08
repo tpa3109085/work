@@ -1,16 +1,50 @@
-import {traditionalUi} from './locale.js?v=20261127-entry-repair3';
-import {REMOTE_KEYS,REMOTE_KIND} from './remote.js?v=20261127-entry-repair3';
-import {AUTOMATION_KEY} from './automation.js?v=20261127-entry-repair3';
+import {traditionalUi} from './locale.js?v=20261208-code-review1';
+import {REMOTE_KEYS,REMOTE_KIND} from './remote.js?v=20261208-code-review1';
+import {AUTOMATION_KEY} from './automation.js?v=20261208-code-review1';
+
+const INITIAL_STATE_STAMP='2000-01-01T00:00:00Z';
+const LOCAL_URL='local-messagecontrol';
+
+function todoRow(row) {
+ return {
+  todo_key:row.key,
+  task:row.task,
+  subject:row.subject,
+  source_type:row.source_type==='LINE'?'LINE':'Email',
+  assigned_to:row.assigned_to,
+  priority:row.priority,
+  analysis_date:row.analysis_deadline_date||null,
+  analysis_time:row.analysis_deadline_time||null,
+  analysis_note:row.analysis_due_display,
+  source_completed:!!row.completed,
+  original_text:'',
+  source_url:row.source_url
+ };
+}
+
+function stateRow(row) {
+ return {
+  todo_key:row.key,
+  completed:!!row.completed,
+  completed_updated_at:INITIAL_STATE_STAMP,
+  deadline_mode:row.deadline_mode==='manual'?'manual':'analysis',
+  manual_date:row.deadline_date||null,
+  manual_time:row.deadline_time||null,
+  deadline_updated_at:INITIAL_STATE_STAMP,
+  assignment_status:row.assignment_status||'',
+  assignment_updated_at:INITIAL_STATE_STAMP
+ };
+}
+
 export function localRows(data){
- const stamp='2000-01-01T00:00:00Z';
- const todos=data.todos.map(row=>({todo_key:row.key,task:row.task,subject:row.subject,source_type:row.source_type==='LINE'?'LINE':'Email',assigned_to:row.assigned_to,priority:row.priority,analysis_date:row.analysis_deadline_date||null,analysis_time:row.analysis_deadline_time||null,analysis_note:row.analysis_due_display,source_completed:!!row.completed,original_text:'',source_url:row.source_url}));
- const states=data.todos.map(row=>({todo_key:row.key,completed:!!row.completed,completed_updated_at:stamp,deadline_mode:row.deadline_mode==='manual'?'manual':'analysis',manual_date:row.deadline_date||null,manual_time:row.deadline_time||null,deadline_updated_at:stamp,assignment_status:row.assignment_status||'',assignment_updated_at:stamp}));
+ const todos=data.todos.map(todoRow);
+ const states=data.todos.map(stateRow);
  for(const item of data.images||[])todos.push({todo_key:item.image_key,subject:'MessageControl 圖片來源 v1',task:'LINE 圖片預覽（系統資料）',original_text:JSON.stringify(item)});
  states.push({todo_key:AUTOMATION_KEY,assignment_status:JSON.stringify(data.automation)});
  return {todos,states,registry:{groups:data.groups||[],removed:data.removed_groups||[]}};
 }
 export class LocalCloud{
- constructor(fetcher=globalThis.fetch.bind(globalThis),storage=localStorage){this.local=true;this.url='local-messagecontrol';this.fetcher=fetcher;this.storage=storage;}
+ constructor(fetcher=globalThis.fetch.bind(globalThis),storage=localStorage){this.local=true;this.url=LOCAL_URL;this.fetcher=fetcher;this.storage=storage;}
  session(){return {local:true};}
  async get(path,body){const response=await this.fetcher(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const value=await response.json();if(!response.ok||value.ok===false)throw Error(traditionalUi(value.error||'本機資料服務暫時無法使用'));return value;}
  async data(){return localRows(await this.get('/api/todos'));}

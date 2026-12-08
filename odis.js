@@ -1,8 +1,15 @@
-import {documentDeadline,urgentDocuments,warningSignature,taipeiDayNumber} from './odis-deadlines.js?v=20261127-entry-repair3';
-import {Cloud} from './api.js?v=20261127-entry-repair3';
-import config from './config.js?v=20261127-entry-repair3';
-import {ODIS_KEYS,documentKey,documentMatchesOwner} from './odis-protocol.js?v=20261201-odis-progress1';
+import {documentDeadline,urgentDocuments,warningSignature,taipeiDayNumber} from './odis-deadlines.js?v=20261208-code-review1';
+import {Cloud} from './api.js?v=20261208-code-review1';
+import config from './config.js?v=20261208-code-review1';
+import {ODIS_KEYS,documentKey,documentMatchesOwner} from './odis-protocol.js?v=20261208-code-review1';
 /* ODIS: PIN-only local reader; no scheduled fetching or push. */
+const ODIS_CLOCK_REFRESH_MS=30000;
+const REMOTE_HOST_STALE_MS=180000;
+const REMOTE_CLOCK_TOLERANCE_MS=-60000;
+const REMOTE_REQUEST_POLL_MS=3000;
+const REMOTE_REQUEST_ATTEMPTS=50;
+const RECORD_CACHE_LIMIT=16;
+const URGENT_BANNER_DAYS=3;
 const root=document.getElementById('odisRoot'),local=['127.0.0.1','localhost'].includes(location.hostname);
 let listing=null,busy=false,selectedCategory=null,listVisible=false,renderedDay=null,lastWarningSignature='';
 const deadlineDialog=document.createElement('dialog');deadlineDialog.id='odisDeadlineDialog';deadlineDialog.className='odis-deadline-dialog';deadlineDialog.setAttribute('aria-labelledby','odisDeadlineTitle');document.body.append(deadlineDialog);
@@ -88,6 +95,8 @@ async function openDoc(item,force=false){
   if(!data.ok)throw Error(data.error||'無法讀取公文');
   if(data.progress)item.progress=data.progress;
   panel.append(el('p',data.doc_no+' · '+(data.date_label||'日期')+' '+(data.date||'—'),'odis-hint'));
+  const deadline=data.deadline||item.deadline;
+  if(deadline)panel.append(el('p','限辦期限：'+deadline,'odis-date'));
   if(data.cached)panel.append(el('p','目前顯示已同步資料，最新來源尚未連線。','odis-content-message'));
   const current=el('div',undefined,'odis-reading-progress'),progress=data.progress||{};
   current.append(el('strong',progress.status||'進度待確認','odis-progress-badge'),el('span',[progress.unit,progress.person].filter(Boolean).join(' · ')));
@@ -103,7 +112,7 @@ async function openDoc(item,force=false){
  finally{loading.remove();busy=false;back.disabled=false;renew.disabled=false;}
 }
 document.getElementById('odisRefresh').addEventListener('click',async()=>{if(!listing||busy)return;busy=true;try{const data=local?await request('./api/odis?refresh=1'):await remoteList();if(!data.ok)throw Error(data.error||'重新讀取失敗');listing=data;renderList();}catch(e){prompt(e.message);}finally{busy=false;}});
-function clock(){document.getElementById('odisClock').textContent=new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});if(listing&&listVisible&&!document.hidden&&!busy&&renderedDay!==taipeiDayNumber())renderList();}clock();setInterval(clock,30000);prompt();
+function clock(){document.getElementById('odisClock').textContent=new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});if(listing&&listVisible&&!document.hidden&&!busy&&renderedDay!==taipeiDayNumber())renderList();}clock();setInterval(clock,ODIS_CLOCK_REFRESH_MS);prompt();
 
 async function readRecord(key){
  const owner=cloud.scope();if(recordOwner!==owner){recordCache.clear();recordOwner=owner;}
@@ -113,19 +122,19 @@ async function readRecord(key){
  const rows=await cloud.request('/rest/v1/mc_cloud_todos?todo_key=eq.'+key+'&select=original_text,synced_at&limit=1');cloud.checkScope(owner);
  if(!rows.length)return null;
  const payload=JSON.parse(rows[0].original_text||'null');if(!['mc_odis_list_v1','mc_odis_document_v1'].includes(payload?.kind)||!payload.data?.ok)throw Error('公文資料格式不正確');
- recordCache.set(key,{version:rows[0].synced_at,data:payload.data});if(recordCache.size>16)recordCache.delete(recordCache.keys().next().value);return payload.data;
+ recordCache.set(key,{version:rows[0].synced_at,data:payload.data}); if(recordCache.size>RECORD_CACHE_LIMIT)recordCache.delete(recordCache.keys().next().value);return payload.data;
 }
 async function remoteRequest(command,key){
  const owner=cloud.scope(),rows=await cloud.request('/rest/v1/mc_cloud_state?todo_key=in.('+ODIS_KEYS.host+','+ODIS_KEYS.response+')&select=todo_key,assignment_status,assignment_updated_at');cloud.checkScope(owner);
  const host=rows.find(r=>r.todo_key===ODIS_KEYS.host),age=Date.now()-Date.parse(host?.assignment_updated_at||'');
- if(!Number.isFinite(age)||age>180000||age< -60000)throw Error('本機公文服務未連線；已同步的資料仍可查看。');
+ if(!Number.isFinite(age)||age>REMOTE_HOST_STALE_MS||age<REMOTE_CLOCK_TOLERANCE_MS)throw Error('本機公文服務未連線；已同步的資料仍可查看。');
  const previous=rows.find(r=>r.todo_key===ODIS_KEYS.response);let state;try{state=JSON.parse(previous?.assignment_status||'null');}catch{}
- if(state?.status==='running'&&Date.now()-Date.parse(previous.assignment_updated_at)<180000)throw Error('本機正在處理另一個公文查看要求，請稍後再試。');
+ if(state?.status==='running'&&Date.now()-Date.parse(previous.assignment_updated_at)<REMOTE_HOST_STALE_MS)throw Error('本機正在處理另一個公文查看要求，請稍後再試。');
  const id=crypto.randomUUID().replaceAll('-','');
  await cloud.request('/rest/v1/rpc/mc_cloud_set_assignment',{method:'POST',body:{p_key:ODIS_KEYS.request,p_value:JSON.stringify({kind:'mc_odis_request_v1',id,command,...(key?{key}:{})})}});
  const status=document.getElementById('odisProgress');status.textContent='已送出手動讀取要求，等待本機後台回覆…';
- try{for(let i=0;i<50;i++){
-  await new Promise(resolve=>setTimeout(resolve,3000));cloud.checkScope(owner);
+ try{for(let i=0;i<REMOTE_REQUEST_ATTEMPTS;i++){
+  await new Promise(resolve=>setTimeout(resolve,REMOTE_REQUEST_POLL_MS));cloud.checkScope(owner);
   const results=await cloud.request('/rest/v1/mc_cloud_state?todo_key=eq.'+ODIS_KEYS.response+'&select=assignment_status&limit=1');cloud.checkScope(owner);let value;try{value=JSON.parse(results[0]?.assignment_status||'null');}catch{}
   if(value?.id!==id)continue;if(value.status==='success')return;if(value.status==='failed')throw Error(value.error||'本機讀取失敗，請檢查後台設定。');status.textContent='本機正在讀取公文，請稍候…';
  }throw Error('等候本機回覆逾時，請稍後手動重試。');}finally{status.textContent='';}
@@ -143,7 +152,7 @@ if(cloud?.session())readRecord(ODIS_KEYS.list).then(data=>{if(data){listing=data
 
 function showDeadlinePopup(urgent){
  deadlineDialog.replaceChildren();
- const title=el('h2','公文期限警示');title.id='odisDeadlineTitle';deadlineDialog.append(title,el('p',`3 天內到期 ${urgent.length} 件（包含今天，依台北日期計算）。`));
+ const title=el('h2','公文期限警示');title.id='odisDeadlineTitle'; deadlineDialog.append(title,el('p',`${URGENT_BANNER_DAYS} 天內到期 ${urgent.length} 件（包含今天，依台北日期計算）。`));
  const list=el('ul',undefined,'odis-alert-list');for(const {item,deadline} of urgent){const row=el('li'),button=el('button');button.type='button';button.append(el('strong',deadline.label+' · '+(item.date||deadline.iso)),el('span',item.subject||'（無主旨）'),el('small',CATEGORIES[item.category]+' · '+item.doc_no));button.addEventListener('click',()=>{deadlineDialog.close();selectedCategory=item.category;openDoc(item);});row.append(button);list.append(row);}deadlineDialog.append(list);
  const close=el('button','稍後查看','odis-warning-dismiss');close.type='button';close.addEventListener('click',()=>deadlineDialog.close());deadlineDialog.append(close);
  if(!deadlineDialog.open){if(typeof deadlineDialog.showModal==='function')deadlineDialog.showModal();else deadlineDialog.setAttribute('open','');}
@@ -151,7 +160,7 @@ function showDeadlinePopup(urgent){
 function renderDeadlineWarnings(items){
  const urgent=urgentDocuments(items),signature=warningSignature(items);
  const previous=document.getElementById('odisDeadlineBanner');if(previous)previous.remove();
- if(urgent.length){const banner=el('section',undefined,'odis-deadline-banner');banner.id='odisDeadlineBanner';banner.setAttribute('role','alert');banner.append(el('strong',`3 天內到期 ${urgent.length} 件`),el('span','請優先確認辦理期限。'));const view=el('button','查看期限警示');view.type='button';view.addEventListener('click',()=>showDeadlinePopup(urgent));banner.append(view);root.insertBefore(banner,root.firstChild);
+ if(urgent.length){const banner=el('section',undefined,'odis-deadline-banner');banner.id='odisDeadlineBanner';banner.setAttribute('role','alert');banner.append(el('strong',`${URGENT_BANNER_DAYS} 天內到期 ${urgent.length} 件`),el('span','請優先確認辦理期限。'));const view=el('button','查看期限警示');view.type='button';view.addEventListener('click',()=>showDeadlinePopup(urgent));banner.append(view);root.insertBefore(banner,root.firstChild);
   if(signature!==lastWarningSignature){lastWarningSignature=signature;showDeadlinePopup(urgent);}
  }else{lastWarningSignature=signature;if(deadlineDialog.open)deadlineDialog.close();}
 }

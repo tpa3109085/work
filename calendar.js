@@ -1,15 +1,20 @@
 // Opens an editable Google Calendar draft. No event is saved automatically.
-import {validDate,validTime} from './core.js?v=20261127-entry-repair3';
-import {sourcePayload} from './originals.js?v=20261127-entry-repair3';
+import {validDate,validTime} from './core.js?v=20261208-code-review1';
+import {sourcePayload} from './originals.js?v=20261208-code-review1';
+const GOOGLE_CALENDAR_RENDER_URL='https://calendar.google.com/calendar/render';
+const CALENDAR_TIME_ZONE='Asia/Taipei';
+const CALENDAR_DEFAULT_TITLE='管制事項';
+const CALENDAR_DURATION_MS=30*60000;
+const EXCLUDED_IMAGE_STATUSES=new Set(['reference','deleted_reference','expired']);
 export function calendarOriginalText(value){
  const p=sourcePayload(value);
- return [p.text||'',...(p.images||[]).filter(i=>i.ocr_text&&!['reference','deleted_reference','expired'].includes(i.status)).map(i=>'圖片文字辨識：\n'+i.ocr_text)].filter(Boolean).join('\n\n');
+ return [p.text||'',...(p.images||[]).filter(i=>i.ocr_text&&!EXCLUDED_IMAGE_STATUSES.has(i.status)).map(i=>'圖片文字辨識：\n'+i.ocr_text)].filter(Boolean).join('\n\n');
 }
 export function calendarEventUrl(row){
- const url=new URL('https://calendar.google.com/calendar/render');
+ const url=new URL(GOOGLE_CALENDAR_RENDER_URL);
  url.searchParams.set('action','TEMPLATE');
- url.searchParams.set('ctz','Asia/Taipei');
- url.searchParams.set('text',String(row.task||row.subject||'管制事項').slice(0,500));
+ url.searchParams.set('ctz',CALENDAR_TIME_ZONE);
+ url.searchParams.set('text',String(row.task||row.subject||CALENDAR_DEFAULT_TITLE).slice(0,500));
  url.searchParams.set('details',[
   '由 MessageControl 管制事項建立；請核對日期與時段後儲存。',
   row.assigned_to?'承辦人：'+row.assigned_to:'',
@@ -24,7 +29,7 @@ export function calendarEventUrl(row){
   if(clock&&validTime(clock)){
    const start=new Date(`${day}T${clock}:00+08:00`);
    const compact=d=>d.toISOString().replace(/[-:]/g,'').replace('.000','');
-   url.searchParams.set('dates',`${compact(start)}/${compact(new Date(start.getTime()+30*60000))}`);
+   url.searchParams.set('dates',`${compact(start)}/${compact(new Date(start.getTime()+CALENDAR_DURATION_MS))}`);
   }else{
    const end=new Date(day+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+1);
    url.searchParams.set('dates',`${day.replaceAll('-','')}/${end.toISOString().slice(0,10).replaceAll('-','')}`);

@@ -269,6 +269,7 @@ dialog::backdrop { background: #13223599; }
 .basic-settings { grid-template-columns: repeat(2,minmax(0,1fr)) auto; }
 .salary-settings { min-width: 0; margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .salary-settings legend { padding-inline: 4px; font-size: .875rem; font-weight: 750; }
+.salary-disclosure-hint { margin-left: 8px; color: var(--muted); font-size: .8125rem; font-weight: 400; }
 .salary-inputs { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px 12px; align-items: start; }
 .salary-rate { color: var(--muted); font-size: .875rem; }
 .salary-rate output { display: block; margin-top: 5px; color: var(--navy); font-weight: 750; }

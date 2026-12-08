@@ -1,7 +1,15 @@
+const IMAGE_SUBJECT='MessageControl 圖片來源 v1';
+const IMAGE_TASK='LINE 圖片預覽（系統資料）';
+const IMAGE_KIND='mc_line_image_v1';
+const JPEG_THUMBNAIL_PATTERN=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+const JPEG_THUMBNAIL_MAX_LENGTH=160000;
+const DELETED_IMAGE_STATUSES=new Set(['deleted_reference','expired']);
+const RETRYABLE_IMAGE_STATUSES=new Set(['needs_link','error','pending']);
+
 export function readImages(rows){
- return rows.filter(x=>x.subject==='MessageControl 圖片來源 v1'&&x.task==='LINE 圖片預覽（系統資料）').flatMap(x=>{try{const image=JSON.parse(x.original_text);return image.kind==='mc_line_image_v1'&&image.image_key===x.todo_key&&!['deleted_reference','expired'].includes(image.status)?[image]:[];}catch{return [];}});
+ return rows.filter(x=>x.subject===IMAGE_SUBJECT&&x.task===IMAGE_TASK).flatMap(x=>{try{const image=JSON.parse(x.original_text);return image.kind===IMAGE_KIND&&image.image_key===x.todo_key&&!DELETED_IMAGE_STATUSES.has(image.status)?[image]:[];}catch{return [];}});
 }
-export function isImageMetadata(row){return row.subject==='MessageControl 圖片來源 v1'&&row.task==='LINE 圖片預覽（系統資料）';}
+export function isImageMetadata(row){return row.subject===IMAGE_SUBJECT&&row.task===IMAGE_TASK;}
 export function renderImages(images,panel,{link}={}){
  const integrated=panel.dataset?.flow==='line-image-download';
  const openKeys=new Set([...panel.querySelectorAll('details[open][data-disclosure]')].map(x=>x.dataset.disclosure));
@@ -13,7 +21,7 @@ export function renderImages(images,panel,{link}={}){
  const grid=el('div',undefined,'image-grid');
  for(const item of images){
   const card=el('article',undefined,'image-card');
-  if(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(item.thumbnail||'')&&item.thumbnail.length<160000){
+  if(JPEG_THUMBNAIL_PATTERN.test(item.thumbnail||'')&&item.thumbnail.length<JPEG_THUMBNAIL_MAX_LENGTH){
    const preview=el('details');reveal(preview,item.image_key+':preview');preview.append(el('summary','查看圖片'));
    const img=el('img');img.src=item.thumbnail;img.alt=`${item.group_name} ${item.sender||''} 的 LINE 圖片`;img.loading='lazy';preview.append(img);card.append(preview);
   }
@@ -25,7 +33,7 @@ export function renderImages(images,panel,{link}={}){
   for(const task of item.tasks||[]){result.append(el('p',`${task.priority} · ${task.task}`),el('small',`承辦：${task.assigned_to||'待確認'} · 期限：${task.due_at||task.deadline_text||'未明示'}`));}
   if(item.status==='success'&&!item.tasks?.length)result.append(el('p','未辨識到需要後續處理的交辦'));
   card.append(result);
-  if(link&&['needs_link','error','pending'].includes(item.status)){
+  if(link&&RETRYABLE_IMAGE_STATUSES.has(item.status)){
    const button=el('button',item.status==='pending'?'立即分析':'配對來源／重試','secondary small');button.type='button';
    button.onclick=async()=>{button.disabled=true;try{await link(item);}catch(e){alert(e.message);}finally{button.disabled=false;}};card.append(button);
   }

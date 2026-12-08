@@ -1,11 +1,20 @@
-import {traditionalUi} from './locale.js?v=20261127-entry-repair3';
+import {traditionalUi} from './locale.js?v=20261208-code-review1';
 export const AUTOMATION_KEY='603f861f4871965ee0ba166853dddbc00f27ab98b094089fcff0c9022c073cfa';
+const AUTOMATION_VERSION=1;
+const HEARTBEAT_MIN_SECONDS=0;
+const HEARTBEAT_MAX_SECONDS=3600;
+const HEARTBEAT_STALE_GRACE_MS=180000;
+const HEARTBEAT_STALE_MIN_MS=300000;
+const ITEM_REPORT_LIMIT=10;
+const NOTE_MAX_LENGTH=200;
+const GROUP_NAME_MAX_LENGTH=100;
+const FAILURE_STATUSES=new Set(['failed','partial']);
 export function automationIsOld(report,now=Date.now()){
- const cadence=Math.max(0,Math.min(3600,Number(report?.heartbeat_seconds)||0));
- return now-new Date(report?.reported_at).getTime()>Math.max(300000,(cadence+180)*1000);
+ const cadence=Math.max(HEARTBEAT_MIN_SECONDS,Math.min(HEARTBEAT_MAX_SECONDS,Number(report?.heartbeat_seconds)||0));
+ return now-new Date(report?.reported_at).getTime()>Math.max(HEARTBEAT_STALE_MIN_MS,(cadence*1000)+HEARTBEAT_STALE_GRACE_MS);
 }
 export function readAutomation(states){
- try{const row=states.find(x=>x.todo_key===AUTOMATION_KEY);const report=JSON.parse(row?.assignment_status||'null');return report?.version===1&&Array.isArray(report.items)?report:null;}catch{return null;}
+ try{const row=states.find(x=>x.todo_key===AUTOMATION_KEY);const report=JSON.parse(row?.assignment_status||'null');return report?.version===AUTOMATION_VERSION&&Array.isArray(report.items)?report:null;}catch{return null;}
 }
 export function renderAutomation(report,panel,{onRetryGroup}={}){
  if(!panel)return;
@@ -16,12 +25,16 @@ export function renderAutomation(report,panel,{onRetryGroup}={}){
  const gallery=candidate?.id==='imagesPanel'?candidate:null;
  const expanded=new Set([...body.children].filter(row=>row.open&&row.dataset?.flow).map(row=>row.dataset.flow));
  body.replaceChildren();
- const items=Array.isArray(report?.items)?report.items.slice(0,10):[];
+ const items=Array.isArray(report?.items)?report.items.slice(0,ITEM_REPORT_LIMIT):[];
  const hasReport=items.length>0;
  if(gallery&&!items.some(item=>item.name==='LINE 圖片下載'))items.push({name:'LINE 圖片下載',status:'unknown',note:'尚未收到下載流程回報；仍可查看已同步的圖片。'});
- const failures=items.filter(x=>['failed','partial'].includes(x.status)).length;
+ const lineRun=items.find(item=>item.name==='LINE 匯出與分析');
+ const failures=items.filter(x=>FAILURE_STATUSES.has(x.status)).length;
  const reviews=items.filter(x=>x.status==='review').length;
- summary.replaceChildren(make('span','自動化執行狀態'),make('span',!hasReport?'尚未收到回報':failures?`${failures} 項失敗需處理`:reviews?`${reviews} 項待核對`:'查看最近執行結果',failures?'automation-alert':reviews?'automation-review':'automation-hint'));
+ const lineLabels={success:'最近匯出與分析：成功',failed:'最近匯出與分析：失敗',partial:'最近匯出與分析：部分失敗',running:'匯出與分析執行中',review:'最近匯出與分析：待核對',unknown:'尚無匯出與分析回報'};
+ const summaryText=!hasReport?'尚未收到回報':lineRun?(lineLabels[lineRun.status]||lineLabels.unknown):failures?`${failures} 項失敗需處理`:reviews?`${reviews} 項待核對`:'查看最近執行結果';
+ const summaryClass=lineRun&&FAILURE_STATUSES.has(lineRun.status)?'automation-alert':!lineRun&&reviews?'automation-review':'automation-hint';
+ summary.replaceChildren(make('span','自動化執行狀態'),make('span',summaryText,summaryClass));
  const format=value=>{const d=new Date(value);return Number.isFinite(d.getTime())?d.toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'尚無時間紀錄';};
  if(!items.length){body.append(make('p','尚未收到本機回報。請確認電腦已開機且雲端同步正在執行。','muted'));return;}
  const old=automationIsOld(report);
@@ -40,11 +53,11 @@ export function renderAutomation(report,panel,{onRetryGroup}={}){
   if(item.last_success_at)details.append(make('div','最近成功：'+format(item.last_success_at),'automation-time'));
   if(item.last_failure_at){const label=item.last_failure_status==='partial'?'最近部分失敗':'最近失敗';const group=item.last_failure_group?' · '+item.last_failure_group:'';details.append(make('div',`${label}：${format(item.last_failure_at)}${group}`,'automation-time automation-failure-history'));if(item.last_failure_message)details.append(make('p',String(item.last_failure_message).slice(0,180),'automation-note automation-failure-history'));}
   for(const group of (Array.isArray(item.retry_groups)?item.retry_groups:[])){
-   if(typeof group!=='string'||group.length>100||!onRetryGroup)continue;
+   if(typeof group!=='string'||group.length>GROUP_NAME_MAX_LENGTH||!onRetryGroup)continue;
    const retry=make('button','重新執行群組流程 · '+group,'automation-retry');retry.type='button';
    retry.addEventListener('click',()=>onRetryGroup(group));details.append(retry);
   }
-  if(item.note)details.append(make('p',String(item.note).slice(0,200),'automation-note'));
+  if(item.note)details.append(make('p',String(item.note).slice(0,NOTE_MAX_LENGTH),'automation-note'));
   if(download&&gallery){const content=row.querySelector('.image-gallery');if(content)row.append(content);}
   body.append(row);
  }

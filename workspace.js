@@ -1,4 +1,13 @@
-import {taskUrgency,dueInstant} from './urgency.js?v=20261203-urgent1';
+import {taskUrgency,dueInstant} from './urgency.js?v=20261208-code-review1';
+
+const PRIORITY_RANK = Object.freeze({
+ P1: 0,
+ P2: 1,
+ P3: 2,
+ P4: 3,
+ '待確認': 4
+});
+
 export class AssignmentDrafts{
  constructor(){this.items=new Map();}
  setScope(scope){if(this.scope!==scope){this.items.clear();this.scope=scope;}}
@@ -20,20 +29,66 @@ export class AssignmentDrafts{
  discard(key){this.items.delete(key);}
  saved(key,value){const item=this.items.get(key);if(item?.value===value)this.items.delete(key);else if(item){item.base=value;item.conflict=false;}}
 }
-const priority=p=>({P1:0,P2:1,P3:2,P4:3,'待確認':4}[p]??5);
-const due=row=>{const value=dueInstant(row);return Number.isFinite(value)?value:Infinity;};
-const urgency=(row,now)=>{const value=taskUrgency(row,now);return value.kind?value.rank:Number.isFinite(value.due)?2:3;};
+
+const priorityRank = priority => PRIORITY_RANK[priority] ?? 5;
+const dueInstantValue = row => {
+ const value = dueInstant(row);
+ return Number.isFinite(value) ? value : Infinity;
+};
+const urgencyRank = (row, now) => {
+ const value = taskUrgency(row, now);
+ return value.kind ? value.rank : Number.isFinite(value.due) ? 2 : 3;
+};
+
 export function sortTasks(rows,mode='urgency',now=new Date()){
  return [...rows].sort((a,b)=>{
-  const completed=Number(a.completed)-Number(b.completed);if(completed)return completed;
-  const p=priority(a.priority)-priority(b.priority),d=(due(a)-due(b))||0;
-  return (mode==='priority'?p||d:mode==='deadline'?d||p:urgency(a,now)-urgency(b,now)||d||p)||a.todo_key.localeCompare(b.todo_key);
+  const completed = Number(a.completed) - Number(b.completed);
+  if (completed) return completed;
+
+  const priorityDifference = priorityRank(a.priority) - priorityRank(b.priority);
+  const deadlineDifference = (dueInstantValue(a) - dueInstantValue(b)) || 0;
+  if (mode === 'priority') return priorityDifference || deadlineDifference || a.todo_key.localeCompare(b.todo_key);
+  if (mode === 'deadline') return deadlineDifference || priorityDifference || a.todo_key.localeCompare(b.todo_key);
+
+  return urgencyRank(a, now) - urgencyRank(b, now)
+   || deadlineDifference
+   || priorityDifference
+   || a.todo_key.localeCompare(b.todo_key);
  });
 }
 export function resetFilters(doc){
- for(const id of ['search','source','priority','status']){const item=doc.getElementById(id);if(item)item.value='';}
- if(doc.getElementById('completion'))doc.getElementById('completion').value='pending';
- if(doc.getElementById('sort'))doc.getElementById('sort').value='urgency';
- const title=doc.getElementById('taskListTitle');if(title)title.textContent='待辦清單';
+ for (const id of ['search','source','priority','status']) {
+  const item = doc.getElementById(id);
+  if (item) item.value = '';
+ }
+
+ const completion = doc.getElementById('completion');
+ if (completion) completion.value = 'pending';
+
+ const sort = doc.getElementById('sort');
+ if (sort) sort.value = 'urgency';
+
+ const title = doc.getElementById('taskListTitle');
+ if (title) title.textContent = '待辦清單';
+
  doc.querySelectorAll('#stats .stat,#deadlineTracking .stat').forEach(card=>card.setAttribute('aria-pressed','false'));
+}
+
+export function searchTerms(query){
+ return String(query||'').trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+}
+
+export function rowSearchText(row){
+ const sources=row.sources||[];
+ return [
+  row.task,row.subject,row.assigned_to,row.assignment,
+  ...sources.flatMap(source=>[source.subject,source.task])
+ ].filter(Boolean).join(' ').toLocaleLowerCase();
+}
+
+export function matchesSmartSearch(row,query){
+ const terms=searchTerms(query);
+ if(!terms.length)return true;
+ const text=rowSearchText(row);
+ return terms.every(term=>text.includes(term));
 }

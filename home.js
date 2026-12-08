@@ -1,6 +1,9 @@
 document.title='工作平台｜鹿野分隊';
 // 入口頁：兩個卡片區（管制事項 / 鹿野分隊即時看板）
 const VERSION = '20261127-entry-repair3';
+const CLOCK_TIME_ZONE='Asia/Taipei';
+const CLOCK_REFRESH_MS=1000;
+const SVG_NS='http://www.w3.org/2000/svg';
 
 const CARDS = [
   {
@@ -42,10 +45,10 @@ function el(tag, text, cls) {
 
 function cardIcon(key){
  const box=el('span',undefined,'home-card-icon');box.setAttribute('aria-hidden','true');
- const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ const svg=document.createElementNS(SVG_NS,'svg');
  for(const [attr,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round'}))svg.setAttribute(attr,value);
  const paths={todos:['M9 5h10v15H5V5h1','M9 3h6v4H9z','m8 13 2 2 5-5'],duty:['M3 4h18v12H3z','M8 21h8','M12 16v5','M7 12V9','M12 12V7','M17 12v-2'],calendar:['M4 5h16v16H4z','M8 3v4','M16 3v4','M4 10h16','M8 14h1','M14 14h2','M8 18h1'],odis:['M3 6h18v13H3z','m3 7 9 6 9-6','M7 3h10']};
- for(const d of paths[key]){const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',d);svg.append(path);}box.append(svg);return box;
+ for(const d of paths[key]){const path=document.createElementNS(SVG_NS,'path');path.setAttribute('d',d);svg.append(path);}box.append(svg);return box;
 }
 
 function buildCard(card) {
@@ -69,7 +72,7 @@ function clock() {
   const target = document.getElementById('homeClock');
   if (!target) return;
   target.textContent = new Date().toLocaleString('zh-TW', {
-    timeZone: 'Asia/Taipei',
+    timeZone: CLOCK_TIME_ZONE,
     hour12: false
   });
 }
@@ -97,7 +100,7 @@ function render() {
   host.append(head, grid, foot);
 
   clock();
-  setInterval(clock, 1000);
+  setInterval(clock, CLOCK_REFRESH_MS);
 }
 
 render();

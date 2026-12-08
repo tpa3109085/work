@@ -11,6 +11,17 @@ main>header{padding:25px 30px;margin-bottom:18px}
 .remote-control[open]>summary{border-bottom:1px solid #e3ecef;padding-bottom:14px;margin-bottom:16px}
 .remote-body h2{margin-top:8px}.remote-control:not([open]){padding-top:13px;padding-bottom:13px}
 .remote-control>summary:focus-visible{outline:3px solid #4aa7a4;outline-offset:5px;border-radius:6px}
+.tools-panel{margin-bottom:20px;padding:0 22px}
+.tools-panel>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;cursor:pointer;font-size:17px;font-weight:800;list-style:none}
+.tools-panel>summary::-webkit-details-marker{display:none}
+.tools-panel>summary::before{content:'＋';font-size:20px;color:#3f7182}
+.tools-panel[open]>summary::before{content:'−'}
+.tools-panel[open]>summary{border-bottom:1px solid #dde9ec}
+.tools-summary-hint{font-size:12px;color:#6a7d89;font-weight:400}
+.tools-body{padding-top:16px}
+.tools-body>.panel,.tools-body>.automation-panel{margin-bottom:14px}
+.tools-body>.panel:last-child{margin-bottom:0}
+.dashboard .stat[aria-pressed="true"]{outline:3px solid #3679ba;outline-offset:3px}
 .toolbar #sort{max-width:160px}.filter-reset{border:1px solid #b7d5d8;background:#f0f8f8;color:#236772}
 .list-status{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
 #filterSummary{font-size:12px;color:#5f7381}#resultCount{margin:0}
@@ -22,10 +33,16 @@ main>header{padding:25px 30px;margin-bottom:18px}
 .assignment-editor:disabled{background:#f2f5f7}
 .task-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
 .save-notice{font-size:13px;color:#146c57;min-height:20px;margin:8px 0 0}
+.bulk-actions{position:sticky;bottom:12px;z-index:11;display:flex;align-items:center;gap:10px;margin:12px 0;padding:12px 14px;border:1px solid #b9d1e2;border-radius:12px;background:#eef6fb;box-shadow:0 10px 24px #163c5614}
+.bulk-actions[hidden]{display:none!important}
+.bulk-actions span{font-weight:800;color:#315a78;margin-right:auto}
+.bulk-select-heading input{width:18px;height:18px;accent-color:#196c88;vertical-align:middle}
+.bulk-select-heading{display:inline-flex;align-items:center;gap:7px}
 button:focus-visible,summary:focus-visible{outline:3px solid #258d99;outline-offset:3px}
 @media(min-width:1000px){.toolbar{position:sticky;top:8px;z-index:3;background:#fff;padding:9px 0}.task-list-panel{overflow:visible}.toolbar input{min-width:220px}td.owner{max-width:160px;overflow-wrap:anywhere}}
 @media(max-width:760px){
  main{padding:16px 12px}main>header{padding:20px 18px;border-radius:18px;margin-bottom:14px}
+ .tools-panel{padding:0 14px}.tools-summary-hint{display:none}.tools-panel>summary{min-height:50px;font-size:15px}.tools-body{padding-top:12px}
  main>header h1{font-size:26px}.sub{font-size:13px;line-height:1.6}
  .connection-status{font-size:12px;margin:12px 0;padding:9px 11px}
  .dashboard{margin:20px 0 16px}.dashboard h2{font-size:21px;margin-bottom:12px}
@@ -34,7 +51,8 @@ button:focus-visible,summary:focus-visible{outline:3px solid #258d99;outline-off
  .stat-all strong{grid-column:2;grid-row:1/3}.stat-all small{grid-column:1}.tracking-grid .stat{min-height:96px}
  .deadline-tracking>.muted{font-size:11px;line-height:1.6}
  .remote-summary-hint{display:none}.remote-control>summary{font-size:14px}
- .toolbar{gap:8px}.toolbar input{width:100%;min-width:0;flex-basis:100%}
+ .task-list-panel{overflow:visible}
+ .toolbar{position:sticky;top:8px;z-index:12;gap:8px;border:1px solid #dbe5f0;box-shadow:0 8px 18px #163c5614}.toolbar input{width:100%;min-width:0;flex-basis:100%}
  .toolbar select{flex:1 1 calc(50% - 8px);min-width:0;max-width:none!important;font-size:13px}
  .toolbar button{flex:1;min-height:42px}.task-list-panel{padding:14px}
  .table-wrap{overflow:visible}table{margin-top:10px}tbody tr{border:1px solid #dce7eb;border-radius:13px;background:#fff;box-shadow:0 4px 14px #163c5606;margin:12px 0;padding:14px}
@@ -46,5 +64,6 @@ button:focus-visible,summary:focus-visible{outline:3px solid #258d99;outline-off
  .assignment-editor{min-height:64px}.assignment-actions .small{min-height:38px;padding:7px 12px}
  .deadline-cell .small{min-height:36px}.check{width:23px;height:23px}
  .list-status{gap:5px}.empty{padding:24px 8px}
+ .bulk-actions{bottom:8px;flex-wrap:wrap}.bulk-actions button{flex:1;min-height:42px}.bulk-actions span{flex-basis:100%}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.stat{transition:none}.stat:hover:not(:disabled){transform:none}}

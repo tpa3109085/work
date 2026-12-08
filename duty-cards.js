@@ -1,5 +1,17 @@
-import {traditionalUi} from './locale.js?v=20261127-entry-repair3';
-const labels={checked:'已勾選',partial:'部分未勾選',partial_unknown:'部分待確認',unchecked:'未勾選',unknown:'待確認',no_items:'無對應項目',na:'不適用'};
+import {traditionalUi} from './locale.js?v=20261208-code-review1';
+const STATE_LABELS=Object.freeze({
+ checked:'已勾選',
+ partial:'部分未勾選',
+ partial_unknown:'部分待確認',
+ unchecked:'未勾選',
+ unknown:'待確認',
+ no_items:'無對應項目',
+ na:'不適用'
+});
+const FIRE_EQUIPMENT_PATTERN=/火[搶抢]/;
+const LOCAL_DUTY_URL='http://127.0.0.1:8765/?view=duty';
+const DATA_STALE_MINUTES=10;
+const labels=STATE_LABELS;
 const element=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const displayTime=value=>{const d=new Date(value||'');return Number.isFinite(d.getTime())?d.toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'—';};
 
@@ -76,7 +88,7 @@ function unitSection(data,fresh){
 
 export function renderDutyCards(data,root,{local=true,disconnected=false}={}){
  root.replaceChildren();
- if(!local){const card=element('section',undefined,'board-empty');card.append(element('h2','請在本機開啟勤務看板'),element('p','勤務與保養資料保留在安裝 MessageControl 的電腦。'));const a=element('a','開啟本機即時看板');a.href='http://127.0.0.1:8765/?view=duty';card.append(a);root.append(card);return;}
+ if(!local){const card=element('section',undefined,'board-empty');card.append(element('h2','請在本機開啟勤務看板'),element('p','勤務與保養資料保留在安裝 MessageControl 的電腦。'));const a=element('a','開啟本機即時看板');a.href=LOCAL_DUTY_URL;card.append(a);root.append(card);return;}
  data=data||{};const carryover=data.status==='carryover'&&!disconnected;const fresh=(data.status==='ready'||carryover)&&!disconnected;
  const manual=data.collection_mode==='manual_chrome'||data.collection_mode==='manual_browser'||data.collector?.phase==='manual_review';
  const stamp=new Date(data.captured_at||'');const time=Number.isFinite(stamp.getTime())?stamp.toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'尚未取得';
@@ -113,7 +125,7 @@ export function renderDutyCards(data,root,{local=true,disconnected=false}={}){
  const gearSection=element('section',undefined,'board-category board-equipment');gearSection.append(element('h2','個人裝備｜火搶裝備（對照上班人員）'));
  const grid=element('section',undefined,'board-people');grid.setAttribute('aria-label','上班人員火搶裝備勾選卡片');
  for(const person of data.people||[]){
-  const group=person.equipment||{},items=(group.items||[]).filter(x=>/火[搶抢]/.test(x.name||''));
+  const group=person.equipment||{},items=(group.items||[]).filter(x=>FIRE_EQUIPMENT_PATTERN.test(x.name||''));
   const card=element('article',undefined,'board-person');card.append(element('h2',person.person));
   const state=maintenanceGroupState(items,fresh,group.status,group.unknown);
   card.append(element('span',labels[state],'board-badge state-'+state));

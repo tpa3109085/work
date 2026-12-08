@@ -1,6 +1,11 @@
 const EMAIL_TYPES=new Set(['email','郵件','信箱']);
 const STOP_PHRASES=['請辦理','請查照','依規定辦理','有關','轉知','通知'];
 const PRIORITY_ORDER={P1:0,P2:1,P3:2,P4:3,'待確認':4};
+const DEFAULT_THRESHOLD=.58;
+const EMPTY_DEADLINE_DAY='9999-99-99';
+const EMPTY_DEADLINE_CLOCK='23:59';
+const REVIEW_SOURCE_MAIL='郵件';
+const REVIEW_SOURCE_LINE='LINE';
 const normalize=value=>{let text=String(value||'').normalize('NFKC').toLowerCase();for(const phrase of STOP_PHRASES)text=text.replaceAll(phrase,'');return text.replace(/[^0-9a-z\u4e00-\u9fff]+/g,'');};
 const grams=text=>{const result=new Set();if(text.length<2){if(text)result.add(text);return result;}for(let i=0;i<text.length-1;i++)result.add(text.slice(i,i+2));return result;};
 const unique=values=>[...new Set(values.filter(value=>typeof value==='string'&&value.trim()&&value!=='—'&&value!=='待確認'))];
@@ -58,8 +63,8 @@ function sourceRows(email,line){
 }
 
 function deadlineOrder(row){
- const day=row.deadline?.day||'9999-99-99';
- const clock=row.deadline?.clock||'23:59';
+ const day=row.deadline?.day||EMPTY_DEADLINE_DAY;
+ const clock=row.deadline?.clock||EMPTY_DEADLINE_CLOCK;
  return `${day}T${clock}`;
 }
 
@@ -100,7 +105,7 @@ function mergePair({email,line,score,evidence}){
  };
 }
 
-export function applyCrossMatches(rows,threshold=.58){
+export function applyCrossMatches(rows,threshold=DEFAULT_THRESHOLD){
  for(const row of rows)delete row.cross_match;
  const emails=rows.filter(row=>EMAIL_TYPES.has(String(row.source_type||'').normalize('NFKC').trim().toLowerCase())&&row.todo_key);
  const lines=rows.filter(row=>String(row.source_type||'').normalize('NFKC').trim().toLowerCase()==='line'&&row.todo_key);
@@ -122,8 +127,8 @@ export function applyCrossMatches(rows,threshold=.58){
    merged.set(email.todo_key,mergePair(candidate));
    removed.add(line.todo_key);
   }else{
-   email.cross_match={state:'review',matched_key:line.todo_key,source:'LINE',similarity:Number(candidate.score.toFixed(2))};
-   line.cross_match={state:'review',matched_key:email.todo_key,source:'郵件',similarity:Number(candidate.score.toFixed(2))};
+   email.cross_match={state:'review',matched_key:line.todo_key,source:REVIEW_SOURCE_LINE,similarity:Number(candidate.score.toFixed(2))};
+   line.cross_match={state:'review',matched_key:email.todo_key,source:REVIEW_SOURCE_MAIL,similarity:Number(candidate.score.toFixed(2))};
   }
  }
  return rows.filter(row=>!removed.has(row.todo_key)).map(row=>merged.get(row.todo_key)||row);
