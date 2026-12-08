@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {taskUrgency,dueInstant,urgencyCounts,paintUrgency} from '../urgency.js';
-import {sortTasks} from '../workspace.js';
+import {sortTasks,matchesSmartSearch,searchTerms} from '../workspace.js';
 import {inDueWindow} from '../tracking.js';
 import {selectDashboardView} from '../dashboard.js';
 
@@ -59,4 +59,10 @@ test('urgent banner selection clears unrelated filters and selects pending 24-ho
  let rendered=0;selectDashboardView('soon',{getElementById:id=>elements[id],querySelectorAll:()=>[]},()=>rendered++);
  assert.equal(elements.status.value,'24小時內到期');assert.equal(elements.completion.value,'pending');
  assert.equal(elements.source.value,'');assert.equal(elements.taskListTitle.textContent,'24 小時內到期');assert.equal(rendered,1);
+});
+test('smart search uses AND terms against visible text',()=>{
+ const item={task:'LINE 報告需要跨單位協助',subject:'例行公文',assigned_to:'王小明',assignment:'已交辦'};
+ assert.deepEqual(searchTerms('LINE 報告'),['line','報告']);
+ assert.equal(matchesSmartSearch(item,'LINE 報告'),true);
+ assert.equal(matchesSmartSearch(item,'LINE 會議'),false);
 });
