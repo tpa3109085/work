@@ -1,0 +1,23 @@
+.attendance-page{min-height:100vh;background:#f3f6fa;color:#20354d;font-family:system-ui,-apple-system,"Microsoft JhengHei",sans-serif}
+.attendance-shell{max-width:1080px;margin:auto;padding:36px 24px}
+.attendance-header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:24px 28px;background:#fff;border-radius:16px;border:1px solid #d5e0e9}
+.attendance-header h1{margin:0 0 8px;color:#1c3d59}.attendance-header .eyebrow{margin:0 0 8px;color:#176a79;font-weight:700;letter-spacing:.08em}.attendance-header .sub{margin:0;color:#536b80}
+.attendance-tag{flex:none;padding:7px 12px;border-radius:999px;background:#eaf7f8;color:#176a79;font-size:13px;font-weight:750}
+.attendance-nav{margin:18px 0}
+.attendance-status{min-height:1.5em;color:#536b80}
+.attendance-panel{padding:24px;background:#fff;border:1px solid #d5e0e9;border-radius:16px}
+.attendance-summary{display:flex;align-items:baseline;gap:10px;margin:0 0 8px}.attendance-summary strong{font-size:30px;color:#176a79}
+.attendance-updated{margin:0 0 18px;color:#697b8c;font-size:13px}
+.attendance-list{display:grid;gap:12px;padding:0;list-style:none}
+.attendance-case{padding:16px;border:1px solid #dce5ec;border-radius:12px;background:#fbfdff}
+.attendance-case-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.attendance-applicant{margin:0;color:#1c3d59;font-size:17px;font-weight:750}
+.attendance-kind{margin:7px 0 0;color:#536b80}
+.attendance-unit,.attendance-time{margin:7px 0 0;color:#697b8c;font-size:13px}
+.attendance-badge{flex:none;padding:5px 9px;border-radius:999px;background:#fff1dc;color:#81510f;font-size:12px;font-weight:750}
+.attendance-empty{padding:28px 16px;text-align:center;color:#536b80;border:1px dashed #cbd9e4;border-radius:12px}
+.attendance-error{padding:14px 16px;border:1px solid #ecc6c6;border-radius:10px;background:#fff5f5;color:#8a3030}
+.attendance-start{display:block;margin:18px auto;padding:11px 24px;border:0;border-radius:10px;background:#176a79;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.attendance-start:hover{background:#125563}
+.attendance-start:focus-visible{outline:3px solid #123d55;outline-offset:3px}
+@media(max-width:600px){.attendance-shell{padding:20px 14px}.attendance-header{align-items:flex-start;padding:20px}.attendance-header h1{font-size:27px}.attendance-case-heading{flex-direction:column}.attendance-badge{order:-1}}

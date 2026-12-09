@@ -25,6 +25,7 @@ const CARDS = [
     cta: '進入即時看板'
   },
   {key:'calendar',href:'./?view=calendar',icon:'▦',title:'個人勤休月曆',desc:'多人排班、勤二休二月曆、個別日期調整、超勤時數與金額試算，以及 PNG 匯出。',meta:'勤休 · 月曆 · 超勤試算',cta:'進入個人勤休月曆'},
+  {key:'attendance',href:'./?view=attendance',title:'差勤系統',desc:'登入後手動查看待批核案件；資料由本機後台憑證服務讀取。',meta:'待批核案件 · 手動查詢',cta:'查看批核案件'},
   {
     key: 'odis',
     href: './?view=odis',
@@ -47,7 +48,7 @@ function cardIcon(key){
  const box=el('span',undefined,'home-card-icon');box.setAttribute('aria-hidden','true');
  const svg=document.createElementNS(SVG_NS,'svg');
  for(const [attr,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round'}))svg.setAttribute(attr,value);
- const paths={todos:['M9 5h10v15H5V5h1','M9 3h6v4H9z','m8 13 2 2 5-5'],duty:['M3 4h18v12H3z','M8 21h8','M12 16v5','M7 12V9','M12 12V7','M17 12v-2'],calendar:['M4 5h16v16H4z','M8 3v4','M16 3v4','M4 10h16','M8 14h1','M14 14h2','M8 18h1'],odis:['M3 6h18v13H3z','m3 7 9 6 9-6','M7 3h10']};
+ const paths={todos:['M9 5h10v15H5V5h1','M9 3h6v4H9z','m8 13 2 2 5-5'],duty:['M3 4h18v12H3z','M8 21h8','M12 16v5','M7 12V9','M12 12V7','M17 12v-2'],calendar:['M4 5h16v16H4z','M8 3v4','M16 3v4','M4 10h16','M8 14h1','M14 14h2','M8 18h1'],attendance:['M4 5h16v16H4z','M8 3v4','M16 3v4','M4 10h16','m8 15 2 2 4-4'],odis:['M3 6h18v13H3z','m3 7 9 6 9-6','M7 3h10']};
  for(const d of paths[key]){const path=document.createElementNS(SVG_NS,'path');path.setAttribute('d',d);svg.append(path);}box.append(svg);return box;
 }
 

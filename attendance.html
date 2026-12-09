@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#123d55">
+<title>差勤系統・臺東縣政府</title>
+<link rel="stylesheet" href="./attendance.css?v=20261210-attendance-online1">
+<link rel="stylesheet" href="./platform-nav.css?v=20261208-code-review1">
+<link rel="stylesheet" href="./platform-header.css?v=20261208-code-review1">
+</head>
+<body class="attendance-page">
+<main class="attendance-shell">
+  <header class="attendance-header platform-header">
+    <div>
+      <p class="eyebrow">臺東縣政府差勤系統</p>
+      <h1>批核案件</h1>
+      <p class="sub">手動查看所選查看人的待批核案件；本頁僅查詢，不會簽核或修改案件。</p>
+    </div>
+    <span class="attendance-tag">唯讀查詢</span>
+  </header>
+  <nav class="attendance-nav platform-nav" aria-label="工作平台功能切換">
+    <a href="./">← 返回卡片首頁</a>
+    <a href="./?view=todos">管制事項</a>
+    <a href="./?view=duty">分隊即時看板</a>
+    <a href="./?view=calendar">個人勤休月曆</a>
+    <a href="./?view=odis">公文系統</a>
+    <button id="attendanceRefresh" type="button">重新整理</button>
+  </nav>
+  <p id="attendanceStatus" class="attendance-status" role="status" aria-live="polite"></p>
+  <div id="attendanceRoot"></div>
+</main>
+<script type="module" src="./attendance.js?v=20261210-attendance-online1"></script>
+</body>
+</html>

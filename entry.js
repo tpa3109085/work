@@ -1,5 +1,5 @@
 // 入口分流：預設顯示卡片入口；?view=todos 進管制事項；?view=duty 進即時看板；?view=odis 進公文系統
-const VERSION = '20261208-code-review1';
+const VERSION = '20261210-attendance-online1';
 const CALENDAR_VERSION = '20261208-code-review1';
 const ODIS_VERSION = '20261210-odis-archive1';
 const params = new URLSearchParams(location.search);
@@ -11,6 +11,8 @@ if (view === 'duty' || location.hash === '#firemisSection') {
   await import(`./duty-calendar.js?v=${CALENDAR_VERSION}`);
 } else if (view === 'odis') {
   location.replace(`./odis.html?v=${ODIS_VERSION}`);
+} else if (view === 'attendance') {
+  location.replace(`./attendance.html?v=${VERSION}`);
 } else if (view === 'todos') {
   document.body.className = 'todos-page';
   const automationStyle=document.querySelector('link[href*="automation.css"]');
