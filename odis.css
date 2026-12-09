@@ -48,6 +48,10 @@
 
 .odis-list { list-style: none; margin: 0; padding: 0; }
 .odis-item { border-bottom: 1px solid #eef4f6; }
+.odis-item.is-selectable{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center}
+.odis-select{display:grid;place-items:center;min-height:52px;cursor:pointer}
+.odis-select input{width:20px;height:20px;accent-color:#126a7e;cursor:pointer}
+.odis-panel #odisArchiveSelected{margin:16px 18px 4px}
 .odis-item:last-child { border-bottom: 0; }
 .odis-item button {
   display: block; width: 100%; text-align: left; background: none; border: 0; cursor: pointer;

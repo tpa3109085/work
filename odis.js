@@ -1,7 +1,7 @@
-import {documentDeadline,urgentDocuments,warningSignature,taipeiDayNumber} from './odis-deadlines.js?v=20261208-code-review1';
-import {Cloud} from './api.js?v=20261208-code-review1';
-import config from './config.js?v=20261208-code-review1';
-import {ODIS_KEYS,documentKey,documentMatchesOwner} from './odis-protocol.js?v=20261208-code-review1';
+import {documentDeadline,urgentDocuments,warningSignature,taipeiDayNumber} from './odis-deadlines.js?v=20261210-odis-archive1';
+import {Cloud} from './api.js?v=20261210-odis-archive1';
+import config from './config.js?v=20261210-odis-archive1';
+import {ODIS_KEYS,documentKey,documentMatchesOwner} from './odis-protocol.js?v=20261210-odis-archive1';
 /* ODIS: PIN-only local reader; no scheduled fetching or push. */
 const ODIS_CLOCK_REFRESH_MS=30000;
 const REMOTE_HOST_STALE_MS=180000;
@@ -11,7 +11,7 @@ const REMOTE_REQUEST_ATTEMPTS=50;
 const RECORD_CACHE_LIMIT=16;
 const URGENT_BANNER_DAYS=3;
 const root=document.getElementById('odisRoot'),local=['127.0.0.1','localhost'].includes(location.hostname);
-let listing=null,busy=false,selectedCategory=null,listVisible=false,renderedDay=null,lastWarningSignature='';
+let listing=null,busy=false,selectedCategory=null,listVisible=false,renderedDay=null,lastWarningSignature='',selectedArchiveKey=null;
 const deadlineDialog=document.createElement('dialog');deadlineDialog.id='odisDeadlineDialog';deadlineDialog.className='odis-deadline-dialog';deadlineDialog.setAttribute('aria-labelledby','odisDeadlineTitle');document.body.append(deadlineDialog);
 const CATEGORIES=["主辦公文","受會公文","決行公文","會核公文"];
 const cloud=local?null:new Cloud(config);let recordOwner=null;const recordCache=new Map();
@@ -19,7 +19,7 @@ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefine
 const stamp=value=>value?new Date(value).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'—';
 async function request(path,options={}){const response=await fetch(path,{cache:'no-store',...options});if(!response.ok)throw Error('本機公文服務未啟動，請先開啟本機網頁。');return response.json();}
 function prompt(message=''){
- listing=null;listVisible=false;lastWarningSignature='';if(deadlineDialog.open)deadlineDialog.close();deadlineDialog.replaceChildren();root.replaceChildren();const panel=el('section',undefined,'odis-panel');panel.append(el('h2','公文系統查看'));
+ listing=null;listVisible=false;lastWarningSignature='';selectedArchiveKey=null;if(deadlineDialog.open)deadlineDialog.close();deadlineDialog.replaceChildren();root.replaceChildren();const panel=el('section',undefined,'odis-panel');panel.append(el('h2','公文系統查看'));
  if(!local&&!cloud.session()){const gate=el('div',undefined,'odis-gate');gate.append(el('h3','請先登入工作平台'),el('p','登入後回到本頁，即可查看你的公文清單與內容。'));const login=el('a','登入工作平台','odis-gate-link');login.href='./?view=todos';gate.append(login);panel.append(gate);root.append(panel);return;}
  const intro=el('div',undefined,'odis-intro');intro.append(el('span','ODIS · 唯讀查詢','odis-intro-badge'),el('h3','開始查看公文','odis-intro-title'),el('p','公文資料由本機後台憑證服務讀取；登入後即可在此查看清單與內容。','odis-intro-text'));
  const button=el('button','讀取公文','odis-primary'),error=el('p',message,'odis-error');button.type='button';error.setAttribute('role','alert');intro.append(button,error);panel.append(intro);root.append(panel);
@@ -33,20 +33,41 @@ function renderList(){
  const exit=el('button','結束查看');exit.type='button';exit.addEventListener('click',async()=>{if(busy)return;busy=true;try{if(local)await request('./api/odis/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});recordCache.clear();prompt();}catch(e){panel.append(el('p',e.message));}finally{busy=false;}});panel.append(exit);
  const cards=el('div',undefined,'odis-category-cards');cards.setAttribute('aria-label','公文分類');
  CATEGORIES.forEach((label,category)=>{const card=el('button',undefined,'odis-category-card'+(selectedCategory===category?' is-active':''));card.type='button';card.dataset.category=String(category);card.setAttribute('aria-pressed',String(selectedCategory===category));card.append(el('span',label),el('strong',String(items.filter(i=>i.category===category).length)),el('small','件'));card.addEventListener('click',()=>{selectedCategory=category;renderList();});cards.append(card);});panel.append(cards,el('h3',CATEGORIES[selectedCategory]));
- const selected=items.filter(i=>i.category===selectedCategory);if(!selected.length)panel.append(el('p','此類目前沒有公文。','odis-empty'));
+ const selected=items.filter(i=>i.category===selectedCategory);if(!selected.some(i=>i.key===selectedArchiveKey))selectedArchiveKey=null;if(!selected.length)panel.append(el('p','此類目前沒有公文。','odis-empty'));
  const list=el('ul',undefined,'odis-list');
  for(const item of selected){
   const row=el('li',undefined,'odis-item'),button=el('button');button.type='button';
+  if(selectedCategory===2){
+   row.classList.add('is-selectable');const label=el('label',undefined,'odis-select'),check=el('input');check.type='checkbox';check.value=item.key;check.setAttribute('aria-label','勾選決行公文 '+item.doc_no);check.checked=selectedArchiveKey===item.key;
+   check.addEventListener('change',()=>{selectedArchiveKey=check.checked?item.key:null;for(const other of list.querySelectorAll('.odis-select input'))if(other!==check)other.checked=false;const action=panel.querySelector('#odisArchiveSelected');if(action)action.disabled=!selectedArchiveKey;});label.append(check);row.append(label);
+  }
   button.append(el('div',item.status+' · '+item.doc_no,'odis-docno'),el('div',item.subject||'（無主旨）','odis-subject'));
   const progress=item.progress||{},summary=el('div',undefined,'odis-progress-summary');
   summary.append(el('strong',progress.status||'進度待更新','odis-progress-badge'));
   if(progress.unit||progress.person)summary.append(el('span',[progress.unit,progress.person].filter(Boolean).join(' · ')));
   if(progress.updated_at)summary.append(el('span','最新處理 '+progress.updated_at));
   button.append(summary,el('div',(item.date_label||'日期')+'：'+(item.date||'—'),'odis-date'),el('span','查看進度、簽稿與原文','odis-open-hint'));
+  if(item.category===2&&item.deadline)button.append(el('div','原始限辦日期：'+item.deadline,'odis-date'));
   const due=documentDeadline(item);if(due&&due.days>=0&&due.days<=3)button.append(el('span',due.label,'odis-due-badge'+(due.days===0?' is-today':'')));
   button.addEventListener('click',()=>openDoc(item));row.append(button);list.append(row);
  }
- panel.append(list);if(listing.partial)panel.append(el('p','目前顯示來源分頁的部分公文。','odis-hint'));root.append(panel);renderDeadlineWarnings(items);
+ panel.append(list);
+ if(selectedCategory===2&&selected.length){
+  const action=el('button','清稿並歸檔所選公文','odis-primary');action.id='odisArchiveSelected';action.type='button';action.disabled=!selectedArchiveKey;
+  const notice=el('p','一次處理一件；送出前會再次確認公文文號。','odis-hint');notice.setAttribute('role','status');
+  action.addEventListener('click',async()=>{
+   const item=selected.find(row=>row.key===selectedArchiveKey);if(!item||busy)return;
+   if(!window.confirm('確認以已設定的 PIN 將公文 '+item.doc_no+' 清稿並存查歸檔？送出後無法在此撤回。'))return;
+   busy=true;action.disabled=true;notice.textContent='正在以後台 PIN 核對並送出官方清稿歸檔作業…';
+   try{
+    if(local){const response=await fetch('./api/odis/archive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:item.key})});const result=await response.json();if(!result.ok)throw Error(result.error||'送出結果未確認，請至官方系統核對。');listing=await request('./api/odis?refresh=1');}
+    else{await remoteRequest('archive',item.key);listing=await remoteList();}
+    selectedArchiveKey=null;if(!listing.ok)throw Error(listing.error||'清單更新失敗');renderList();
+   }catch(error){notice.textContent=error.message+' 請先至官方系統核對，勿直接重複送出。';}
+   finally{busy=false;action.disabled=!selectedArchiveKey;}
+  });panel.append(action,notice);
+ }
+ if(listing.partial)panel.append(el('p','目前顯示來源分頁的部分公文。','odis-hint'));root.append(panel);renderDeadlineWarnings(items);
 }
 function renderProgress(parent,data){
  const progress=data.progress||{},summary=el('section',undefined,'odis-current-progress');
