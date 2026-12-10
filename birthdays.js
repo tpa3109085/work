@@ -1,6 +1,6 @@
-import {Cloud} from './api.js?v=20261210-birthdays1';
-import config from './config.js?v=20261210-birthdays1';
-import {ODIS_KEYS} from './odis-protocol.js?v=20261210-birthdays1';
+import {Cloud} from './api.js?v=20261211-birthday-title1';
+import config from './config.js?v=20261211-birthday-title1';
+import {ODIS_KEYS} from './odis-protocol.js?v=20261211-birthday-title1';
 const $=id=>document.getElementById(id),local=['localhost','127.0.0.1'].includes(location.hostname),cloud=local?null:new Cloud(config);
 let state=null,contacts=[],busy=false;
 const el=(tag,value)=>{const node=document.createElement(tag);node.textContent=value;return node;};
@@ -28,14 +28,14 @@ async function request(payload){
 }
 function paint(){
  $('contacts').replaceChildren();$('count').textContent=`（${contacts.length} 人）`;
- contacts.forEach((person,index)=>{const row=document.createElement('tr');for(const value of [person.name,person.birthday,person.group||'使用預設群組'])row.append(el('td',value));const cell=document.createElement('td'),remove=el('button','移除');remove.type='button';remove.disabled=busy;remove.addEventListener('click',()=>{contacts.splice(index,1);paint();$('status').textContent='名單已變更，尚未儲存';});cell.append(remove);row.append(cell);$('contacts').append(row);});
+ contacts.forEach((person,index)=>{const row=document.createElement('tr');for(const value of [person.name,person.job_title||'—',person.birthday,person.group||'使用預設群組'])row.append(el('td',value));const cell=document.createElement('td'),remove=el('button','移除');remove.type='button';remove.disabled=busy;remove.addEventListener('click',()=>{contacts.splice(index,1);paint();$('status').textContent='名單已變更，尚未儲存';});cell.append(remove);row.append(cell);$('contacts').append(row);});
  $('samples').replaceChildren();for(const person of contacts.slice(0,3))$('samples').append(el('p',`${person.name}，生日快樂！🎂 祝你新的一歲平安健康、幸福常伴，所有美好的願望都能實現！`));
  if(!contacts.length)$('samples').append(el('p','匯入名單後顯示祝福語示意。正式祝福從三段常用生日祝福語中選用。'));
 }
 function apply(value){state=value;contacts=value.contacts||[];$('group').value=value.group||'';$('enabled').checked=value.enabled;$('leap').value=value.leap_day||'skip';paint();$('history').replaceChildren();const labels={sending:'傳送中／結果尚未確認',sent:'已送出',failed_or_uncertain:'失敗或結果不明，未自動重送'};for(const row of value.recent||[])$('history').append(el('p',`${row.day} · ${row.name} · ${row.group} · ${labels[row.status]||row.status}`));if(!value.recent?.length)$('history').append(el('p','尚無推播紀錄。'));}
 async function work(fn){if(busy)return;controls(true);$('status').textContent='處理中…';try{await fn();}catch(error){$('status').textContent=error.message;}finally{controls(false);}}
 $('reload').addEventListener('click',()=>work(async()=>{apply(await request({action:'get'}));$('status').textContent='已讀取生日設定';}));
-$('template').addEventListener('click',()=>{const blob=new Blob(['\uFEFF姓名,生日,LINE 群組\r\n範例親友,12/25,\r\n'],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='生日名單範本.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+$('template').addEventListener('click',()=>{const blob=new Blob(['\uFEFF姓名,職稱,生日,LINE 群組\r\n範例親友,主任,12/25,\r\n'],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='生日名單範本.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 $('import').addEventListener('click',()=>work(async()=>{
  if(!state)throw Error('請先重新讀取設定；公開頁請先在工作平台登入');
  const file=$('file').files[0];if(!file)throw Error('請先選擇 Excel 或 CSV 檔案');if(file.size>1024*1024)throw Error('檔案不可超過 1 MB');
