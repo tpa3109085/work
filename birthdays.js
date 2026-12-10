@@ -1,6 +1,6 @@
-import {Cloud} from './api.js?v=20261211-birthday-greetings1';
-import config from './config.js?v=20261211-birthday-greetings1';
-import {ODIS_KEYS} from './odis-protocol.js?v=20261211-birthday-greetings1';
+import {Cloud} from './api.js?v=20261211-birthday-greetings2';
+import config from './config.js?v=20261211-birthday-greetings2';
+import {ODIS_KEYS} from './odis-protocol.js?v=20261211-birthday-greetings2';
 const $=id=>document.getElementById(id),local=['localhost','127.0.0.1'].includes(location.hostname),cloud=local?null:new Cloud(config);
 let state=null,contacts=[],samples=[],busy=false;
 const el=(tag,value)=>{const node=document.createElement(tag);node.textContent=value;return node;};
@@ -23,6 +23,12 @@ async function request(payload){
   if(result?.id!==id)continue;
   if(result.status==='failed')throw Error(result.error||'本機生日要求失敗');
   if(result.status==='success'&&result.result?.ok)return result.result;
+  if(result.status==='success'&&/^[a-f0-9]{64}$/.test(result.result_key||'')){
+   const records=await cloud.request('/rest/v1/mc_cloud_todos?todo_key=eq.'+result.result_key+'&select=original_text&limit=1');cloud.checkScope(owner);
+   let snapshot;try{snapshot=JSON.parse(records[0]?.original_text||'null');}catch{}
+   if(snapshot?.kind!=='mc_birthday_result_v1'||snapshot.request_id!==id||!snapshot.data?.ok)throw Error('生日預覽已更新，請重新讀取');
+   return snapshot.data;
+  }
  }
  throw Error('等候本機逾時；請重新讀取確認設定，勿直接重複儲存');
 }
