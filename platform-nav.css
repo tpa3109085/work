@@ -14,3 +14,5 @@ body nav.platform-nav>:focus-visible{outline:3px solid currentColor;outline-offs
 body.calendar-page nav.platform-nav{max-width:1328px;margin:18px auto 0;padding:0 clamp(12px,4vw,52px);background:transparent;border:0;box-shadow:none}
 .duty-board-page .board-header{margin-bottom:18px}
 @media(max-width:760px){body nav.platform-nav{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;padding:11px}body nav.platform-nav>a[href="./"]{grid-column:1/-1}body nav.platform-nav>a,body nav.platform-nav>button{width:100%;min-width:0;padding:11px 9px;font-size:14px}}
+
+body nav.platform-nav>a[href="./?view=attendance"]{background:#eaf6fb;color:#24647d;border:1px solid #c1e0ec}

@@ -53,6 +53,7 @@
 !workspace.js
 
 !board-data.js
+!board-control.js
 
 !odis.js
 !odis.css

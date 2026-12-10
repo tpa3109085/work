@@ -1,3 +1,5 @@
+import {Cloud} from './api.js?v=20261210-platform-navigation1';
+import config from './config.js?v=20261210-platform-navigation1';
 document.title='工作平台｜鹿野分隊';
 // 入口頁：兩個卡片區（管制事項 / 鹿野分隊即時看板）
 const VERSION = '20261127-entry-repair3';
@@ -98,7 +100,14 @@ function render() {
   foot.append(el('span', '台北時間　'), el('span', '', 'home-clock'));
   foot.lastChild.id = 'homeClock';
 
-  host.append(head, grid, foot);
+  const nav=el('nav',undefined,'platform-nav');nav.setAttribute('aria-label','工作平台帳號');
+  if(!['localhost','127.0.0.1'].includes(location.hostname)){
+   const cloud=new Cloud(config),logout=el('button','登出'),status=el('span','');logout.type='button';logout.id='homeLogout';logout.hidden=!cloud.session();status.setAttribute('role','status');
+   nav.append(logout,status);
+   logout.addEventListener('click',async()=>{logout.disabled=true;try{await cloud.logout();status.textContent='已登出';}catch{status.textContent='已清除本機登入狀態';}finally{logout.hidden=true;logout.disabled=false;}});
+   window.addEventListener('storage',event=>{if(event.key===cloud.storageKey)logout.hidden=!cloud.session();});
+  }
+  host.append(head, nav, grid, foot);
 
   clock();
   setInterval(clock, CLOCK_REFRESH_MS);

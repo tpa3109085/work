@@ -1,3 +1,4 @@
+import {requestBoardConnection} from './board-control.js?v=20261210-platform-navigation1';
 import {traditionalUi} from './locale.js?v=20261208-code-review1';
 import {renderDutyCards} from './duty-cards.js?v=20261208-code-review1';
 import {renderIcare} from './icare.js?v=20261208-code-review1';
@@ -10,7 +11,7 @@ const ICARE_REFRESH_MS=300000;
 const CLOCK_REFRESH_MS=1000;
 document.title='分隊即時看板';
 document.body.className='duty-board-page';
-document.body.innerHTML=`<main class="board-shell"><header class="board-header platform-header"><div><p class="board-eyebrow eyebrow">工作平台・消防勤務</p><h1>分隊即時看板</h1><p class="sub">單位狀態與當日勤務為主體 · 車輛保養勾選 · 上班人員火搶裝備勾選 · 今日未填報</p></div><div class="platform-header-meta"><span id="boardClock" class="board-clock platform-clock"></span></div></header><nav class="board-nav platform-nav" aria-label="工作區切換"><a class="back-home" href="./">← 返回入口</a><a class="back-todos" href="./?view=todos">管制事項 ↗</a><a class="back-calendar" href="./?view=calendar">個人勤休月曆</a><a class="back-odis" href="./?view=odis">公文系統 ↗</a><button id="boardFullscreen" type="button">全螢幕顯示</button></nav><section id="boardRoot" aria-label="勤務與保養卡片"></section><section id="icareRoot" aria-label="iCare 今日未填報"></section><aside class="board-settings"><span id="boardMessage" role="status"></span><div><button id="boardConnect" type="button">連接／重新登入消防系統</button><button id="boardRefresh" type="button">立即讀取來源</button></div></aside><footer>自動顯示最新讀數 · 看板每 15 秒更新，來源每日 10:00、14:00 採集 · 台北時間 · 只讀取，不代勾選</footer></main>`;
+document.body.innerHTML=`<main class="board-shell"><header class="board-header platform-header"><div><p class="board-eyebrow eyebrow">工作平台・消防勤務</p><h1>分隊即時看板</h1><p class="sub">單位狀態與當日勤務為主體 · 車輛保養勾選 · 上班人員火搶裝備勾選 · 今日未填報</p></div><div class="platform-header-meta"><span id="boardClock" class="board-clock platform-clock"></span></div></header><nav class="board-nav platform-nav" aria-label="工作區切換"><a class="back-home" href="./">← 返回入口</a><a class="back-todos" href="./?view=todos">管制事項 ↗</a><a class="back-calendar" href="./?view=calendar">個人勤休月曆</a><a class="back-odis" href="./?view=odis">公文系統 ↗</a><a href="./?view=attendance">差勤系統</a><button id="boardConnect" type="button">連接／重新登入消防系統</button><button id="boardFullscreen" type="button">全螢幕顯示</button></nav><section id="boardRoot" aria-label="勤務與保養卡片"></section><section id="icareRoot" aria-label="iCare 今日未填報"></section><aside class="board-settings"><span id="boardMessage" role="status"></span><div><button id="boardRefresh" type="button">立即讀取來源</button></div></aside><footer>自動顯示最新讀數 · 看板每 15 秒更新，來源每日 10:00、14:00 採集 · 台北時間 · 只讀取，不代勾選</footer></main>`;
 const root=document.getElementById('boardRoot'),icareRoot=document.getElementById('icareRoot'),message=document.getElementById('boardMessage');
 document.querySelector('.board-header h1').textContent='分隊即時看板';
 document.querySelector('.board-eyebrow').textContent='工作平台・消防勤務';
@@ -21,11 +22,9 @@ const cloud=local?null:new Cloud(config);
 const auth=document.createElement('section');auth.className='board-login';auth.hidden=true;
 auth.innerHTML='<h2>登入分隊看板</h2><p>使用管制事項的同一個帳號，查看本機同步的勤務與保養讀數。</p><form><label>電子信箱<input name="email" type="email" autocomplete="username" required></label><label>密碼<input name="password" type="password" autocomplete="current-password" required></label><button type="submit">登入看板</button><p class="board-login-error" role="alert"></p></form>';
 document.querySelector('.board-nav').after(auth);
-const logout=document.createElement('button');logout.type='button';logout.textContent='登出';logout.hidden=true;document.querySelector('.board-nav').append(logout);
 function clearPrivate(){lastData=null;root.replaceChildren();icareRoot.replaceChildren();message.textContent='';if(cloud)cloud.resetCaches();}
-function showLogin(){clearPrivate();auth.hidden=false;logout.hidden=true;}
+function showLogin(){clearPrivate();auth.hidden=false;}
 auth.querySelector('form').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget,button=form.querySelector('button'),error=form.querySelector('[role=alert]');button.disabled=true;error.textContent='';try{await cloud.login(form.elements.email.value.trim(),form.elements.password.value);auth.hidden=true;await load();}catch(e){error.textContent=traditionalUi(e.message);}finally{form.elements.password.value='';button.disabled=false;}});
-logout.addEventListener('click',async()=>{showLogin();try{await cloud.logout();}catch{}finally{showLogin();}});
 window.addEventListener('storage',event=>{if(cloud&&event.key===cloud.storageKey){clearPrivate();load();}});
 
 function clock(){document.getElementById('boardClock').textContent=new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});}
@@ -50,7 +49,7 @@ async function load(){
  try{
   if(!local){
    if(!cloud.session()){showLogin();return;}
-   auth.hidden=true;logout.hidden=false;
+   auth.hidden=true;
    const payload=await cloud.board();
    if(!payload){clearPrivate();message.textContent='尚未收到此帳號的看板資料。請保持本機電腦及雲端同步開啟。';return;}
    const view=boardView(payload);lastData=view.duty;selectedUnit(lastData);renderDutyCards(lastData,root,{local:true});
@@ -70,14 +69,14 @@ async function load(){
 }
 
 async function action(connect){
- if(acting||!local)return;acting=true;
+ if(acting)return;acting=true;
  const buttons=[document.getElementById('boardConnect'),document.getElementById('boardRefresh')];buttons.forEach(b=>b.disabled=true);
- try{const response=await fetch('./api/firemis-refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({connect})});if(!response.ok)throw Error('啟動失敗');await load();}
- catch{message.textContent='無法啟動讀取，請檢查本機服務。';}finally{acting=false;buttons.forEach(b=>b.disabled=false);}
+ try{if(!local){await requestBoardConnection(cloud,connect);await load();message.textContent='已通知本機開啟消防系統，請在本機 Chrome 完成登入。';return;}const response=await fetch('./api/firemis-refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({connect})});if(!response.ok)throw Error('啟動失敗');await load();}
+ catch(error){message.textContent=traditionalUi(error.message||'無法啟動讀取，請檢查本機服務。');}finally{acting=false;buttons.forEach(b=>b.disabled=false);}
 }
 document.getElementById('boardConnect').addEventListener('click',()=>action(true));
 document.getElementById('boardRefresh').addEventListener('click',()=>local?action(false):load());
-if(!local){document.getElementById('boardConnect').hidden=true;document.getElementById('boardRefresh').textContent='更新雲端讀數';}
+if(!local){document.getElementById('boardRefresh').textContent='更新雲端讀數';}
 document.getElementById('boardFullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{message.textContent='此瀏覽器不支援全螢幕，可直接放大視窗。';}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clock();load();loadIcare();}});
 clock();load();loadIcare();setInterval(clock,CLOCK_REFRESH_MS);setInterval(load,local?LOCAL_REFRESH_MS:CLOUD_REFRESH_MS);if(local)setInterval(()=>loadIcare(),ICARE_REFRESH_MS);

@@ -1,0 +1,22 @@
+import {ODIS_KEYS} from './odis-protocol.js?v=20261210-platform-navigation1';
+
+export async function requestBoardConnection(cloud,connect=true){
+ const owner=cloud.scope();
+ const rows=await cloud.request('/rest/v1/mc_cloud_state?todo_key=in.('+[ODIS_KEYS.host,ODIS_KEYS.request,ODIS_KEYS.response].join(',')+')&select=todo_key,assignment_status,assignment_updated_at');cloud.checkScope(owner);
+ const read=key=>{const row=rows.find(row=>row.todo_key===key);try{return {...JSON.parse(row?.assignment_status||'null'),at:row?.assignment_updated_at};}catch{return {};}};
+ const host=read(ODIS_KEYS.host),age=Date.now()-Date.parse(host.at);
+ if(!Number.isFinite(age)||age>180000||age< -60000)throw Error('本機服務未連線，請先啟動本機電腦。');
+ const pending=read(ODIS_KEYS.request),response=read(ODIS_KEYS.response);
+ if(pending.id&&Date.now()-Date.parse(pending.at)<600000&&!(response.id===pending.id&&['success','failed'].includes(response.status)))throw Error('本機已有要求待處理，請稍後再試。');
+ const id=crypto.randomUUID().replaceAll('-','');
+ await cloud.request('/rest/v1/rpc/mc_cloud_set_assignment',{method:'POST',body:{p_key:ODIS_KEYS.request,p_value:JSON.stringify({kind:'mc_odis_request_v1',id,command:connect?'firemis_connect':'firemis_refresh'})}});
+ for(let attempt=0;attempt<30;attempt++){
+  await new Promise(resolve=>setTimeout(resolve,3000));cloud.checkScope(owner);
+  const states=await cloud.request('/rest/v1/mc_cloud_state?todo_key=eq.'+ODIS_KEYS.response+'&select=assignment_status&limit=1');cloud.checkScope(owner);
+  let result;try{result=JSON.parse(states[0]?.assignment_status||'null');}catch{}
+  if(result?.id!==id)continue;
+  if(result.status==='failed')throw Error(result.error||'本機無法開啟消防系統。');
+  if(result.status==='success')return;
+ }
+ throw Error('尚未收到本機回報，請先檢查本機 Chrome，再決定是否重試。');
+}

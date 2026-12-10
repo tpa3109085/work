@@ -1,7 +1,7 @@
 // 入口分流：預設顯示卡片入口；?view=todos 進管制事項；?view=duty 進即時看板；?view=odis 進公文系統
-const VERSION = '20261210-attendance-online1';
-const CALENDAR_VERSION = '20261208-code-review1';
-const ODIS_VERSION = '20261210-odis-archive1';
+const VERSION = '20261210-platform-navigation1';
+const CALENDAR_VERSION = '20261210-platform-navigation1';
+const ODIS_VERSION = '20261210-platform-navigation1';
 const params = new URLSearchParams(location.search);
 const view = params.get('view');
 

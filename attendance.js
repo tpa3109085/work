@@ -1,7 +1,7 @@
 import {Cloud} from './api.js?v=20261210-attendance-online1';
 import config from './config.js?v=20261210-attendance-online1';
 import {ODIS_KEYS} from './odis-protocol.js?v=20261210-attendance-online1';
-document.title = '批核案件｜臺東縣政府差勤系統';
+document.title = '差勤系統｜臺東縣政府';
 
 const root = document.getElementById('attendanceRoot');
 const status = document.getElementById('attendanceStatus');
