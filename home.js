@@ -8,7 +8,6 @@ const CLOCK_REFRESH_MS=1000;
 const SVG_NS='http://www.w3.org/2000/svg';
 
 const CARDS = [
-  {key:'birthdays',href:'./?view=birthdays',title:'生日祝福',desc:'Excel 匯入親友生日，於生日當天上午 8:30 自動向指定 LINE 群組傳送祝福。',meta:'生日 · LINE · 每年祝福',cta:'設定生日祝福'},
   {
     key: 'todos',
     href: './?view=todos',
@@ -51,7 +50,7 @@ function cardIcon(key){
  const box=el('span',undefined,'home-card-icon');box.setAttribute('aria-hidden','true');
  const svg=document.createElementNS(SVG_NS,'svg');
  for(const [attr,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round'}))svg.setAttribute(attr,value);
- const paths={birthdays:['M4 10h16v11H4z','M3 6h18v4H3z','M12 6v15','M12 6C4 6 6 0 10 3z','M12 6c8 0 6-6 2-3z'],todos:['M9 5h10v15H5V5h1','M9 3h6v4H9z','m8 13 2 2 5-5'],duty:['M3 4h18v12H3z','M8 21h8','M12 16v5','M7 12V9','M12 12V7','M17 12v-2'],calendar:['M4 5h16v16H4z','M8 3v4','M16 3v4','M4 10h16','M8 14h1','M14 14h2','M8 18h1'],attendance:['M4 5h16v16H4z','M8 3v4','M16 3v4','M4 10h16','m8 15 2 2 4-4'],odis:['M3 6h18v13H3z','m3 7 9 6 9-6','M7 3h10']};
+ const paths={todos:['M9 5h10v15H5V5h1','M9 3h6v4H9z','m8 13 2 2 5-5'],duty:['M3 4h18v12H3z','M8 21h8','M12 16v5','M7 12V9','M12 12V7','M17 12v-2'],calendar:['M4 5h16v16H4z','M8 3v4','M16 3v4','M4 10h16','M8 14h1','M14 14h2','M8 18h1'],attendance:['M4 5h16v16H4z','M8 3v4','M16 3v4','M4 10h16','m8 15 2 2 4-4'],odis:['M3 6h18v13H3z','m3 7 9 6 9-6','M7 3h10']};
  for(const d of paths[key]){const path=document.createElementNS(SVG_NS,'path');path.setAttribute('d',d);svg.append(path);}box.append(svg);return box;
 }
 
