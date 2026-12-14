@@ -1,4 +1,4 @@
-import {traditionalUi} from './locale.js?v=20261208-code-review1';
+import {traditionalUi} from './locale.js?v=20261127-entry-repair3';
 const STATE_LABELS=Object.freeze({
  checked:'已勾選',
  partial:'部分未勾選',
@@ -8,7 +8,7 @@ const STATE_LABELS=Object.freeze({
  no_items:'無對應項目',
  na:'不適用'
 });
-const FIRE_EQUIPMENT_PATTERN=/火[搶抢]/;
+const FIRE_EQUIPMENT_PATTERN=/火[搶搶]/;
 const LOCAL_DUTY_URL='http://127.0.0.1:8765/?view=duty';
 const DATA_STALE_MINUTES=10;
 const labels=STATE_LABELS;
@@ -50,7 +50,7 @@ function collectionBar(data,fresh,manual){
  if(manual)head.append(element('span','現場核對','collection-tag'));
  const detail=element('details',undefined,'collection-detail');
  detail.append(element('summary','詳細狀態'));
- detail.append(element('p',`每日 10:00、14:00（台北時間） · 下次：${displayTime(schedule.next_run)}`,'board-muted'));
+ detail.append(element('p',`每日 10:00、14:00（臺北時間） · 下次：${displayTime(schedule.next_run)}`,'board-muted'));
  detail.append(element('p',`最後心跳：${displayTime(data.collector?.heartbeat_at)} · 資料讀取：${displayTime(data.captured_at)}`,'board-muted'));
  const reminder=data.reminder;
  if(reminder?.enabled){const statuses={preview:'預覽，未送出',sent:'已送出',no_omissions:'無缺漏，不推播',already_attempted:'今日已處理',failed_or_uncertain:'送出結果待確認，不自動重送',not_sent_retryable:'LINE 忙碌，等待重試',disabled:'未啟用',outside_delivery_window:'非推播時段',paused:'已暫停'};detail.append(element('p',`每日 10:00 缺漏提醒 → ${reminder.group} · ${statuses[reminder.status]||'等待首次執行'}${reminder.at?' · '+displayTime(reminder.at):''}`,'board-reminder'));}
@@ -66,7 +66,7 @@ function collectionBar(data,fresh,manual){
 /* Separate the source duty table from the source unit-status row. */
 function dutySection(data,fresh){
  const daily=data.daily_duty||{},section=element('section',undefined,'board-duty');
- section.append(element('h2',(daily.date?daily.date+' ':'')+'當日勤務'));
+ section.append(element('h2',(daily.date?daily.date+' ':'')+'當日勤務'),element('small','最後成功讀取：'+displayTime(daily.captured_at),'board-muted'));
  if(!fresh||!daily.confirmed){section.append(element('p','尚未取得來源當日勤務，請重新讀取來源。','board-muted'));return section;}
  const wrap=element('div',undefined,'duty-table-scroll'),table=element('table',undefined,'duty-source-table');
  table.setAttribute('aria-label','當日勤務時間、人員及內容');
@@ -83,7 +83,7 @@ function unitSection(data,fresh){
  const fields=[['主管',unit.supervisor],['值班',unit.duty_officer],['在隊',unit.in_station],['在外',unit.out_station],['不在單位',unit.absent],['單位訊息（前三筆）',unit.message]];
  for(const [label,value] of fields){const item=element('div',undefined,'duty-item');item.append(element('span',label),element('strong',confirmed?String(value??'').trim()||'—':'待確認'));grid.append(item);}
  section.append(grid);
- section.append(element('small',confirmed?'來源讀取：'+displayTime(unit.captured_at):'尚未取得來源單位狀態，不以上班人數推算。','board-muted'));return section;
+ section.append(element('small','最後成功讀取：'+displayTime(unit.captured_at),'board-muted'));return section;
 }
 
 export function renderDutyCards(data,root,{local=true,disconnected=false}={}){
@@ -108,11 +108,13 @@ export function renderDutyCards(data,root,{local=true,disconnected=false}={}){
 
  /* 當日上班名單：標題不帶括號 */
  const roster=element('section',undefined,'board-roster');
+ roster.append(element('small','最後成功讀取：'+displayTime(data.source_times?.roster),'board-muted'));
  roster.append(element('h2','當日上班名單'),element('p',(data.people||[]).map(x=>x.person).join('　')||'上班名單待讀取'));
  if(data.roster?.supervisor)roster.append(element('small','主管：'+data.roster.supervisor));
  root.append(roster);
 
  const fleetSection=element('section',undefined,'board-category board-vehicles');fleetSection.append(element('h2','車輛｜全分隊車輛保養'));
+ fleetSection.append(element('small','最後成功讀取：'+displayTime(data.source_times?.vehicles),'board-muted'));
  const fleetGrid=element('div',undefined,'board-people');const fleet=data.fleet;
  if(!fleet)fleetSection.append(element('p','全分隊車輛資料待服務更新或下一次採集，不以部分上班人員車輛代替。','board-warning'));
  if(fresh&&fleet?.status==='unknown')fleetSection.append(element('p','部分車輛來源待確認；下列項目依各自明確讀數顯示。','board-warning'));
@@ -123,6 +125,7 @@ export function renderDutyCards(data,root,{local=true,disconnected=false}={}){
  }fleetSection.append(fleetGrid);root.append(fleetSection);
 
  const gearSection=element('section',undefined,'board-category board-equipment');gearSection.append(element('h2','個人裝備｜火搶裝備（對照上班人員）'));
+ gearSection.append(element('small','最後成功讀取：'+displayTime(data.source_times?.equipment),'board-muted'));
  const grid=element('section',undefined,'board-people');grid.setAttribute('aria-label','上班人員火搶裝備勾選卡片');
  for(const person of data.people||[]){
   const group=person.equipment||{},items=(group.items||[]).filter(x=>FIRE_EQUIPMENT_PATTERN.test(x.name||''));

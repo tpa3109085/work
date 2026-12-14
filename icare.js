@@ -1,3 +1,4 @@
+const lastSuccessfulRead=new WeakMap();
 /* iCare「今日未填報」：只顯示鹿野分隊 */
 const ICARE_SOURCE_NAME='iCare';
 const ICARE_SOURCE_URL='ttfd-icare.netlify.app';
@@ -14,6 +15,8 @@ export function renderIcare(data,root){
  refresh.type='button';
  head.append(refresh);
  section.append(head);
+ if(data?.ok&&data.generated_at)lastSuccessfulRead.set(root,data.generated_at);
+ section.append(element('small','最後成功讀取：'+(lastSuccessfulRead.get(root)||'—'),'board-muted'));
 
  if(!data){section.append(element('p','正在讀取 iCare…','board-muted'));root.append(section);return refresh;}
  if(!data.ok){
@@ -25,7 +28,7 @@ export function renderIcare(data,root){
  const meta=element('p',undefined,'icare-meta');
  const parts=[`範圍：${data.unit}`];
  if(data.brigade)parts.push(data.brigade);
- if(data.generated_at)parts.push(`資料時間 ${data.generated_at}${data.cached?'（快取）':''}`);
+ if(data.cached)parts.push('使用上次成功讀數');
  meta.textContent=parts.join(' · ');
  section.append(meta);
 
