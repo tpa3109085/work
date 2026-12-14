@@ -1,4 +1,4 @@
-import {requestBoardConnection} from './board-control.js?v=20261214-login1';
+import {requestBoardConnection} from './board-control.js?v=20261214-green1';
 
 export function reviewDialog(cloud,owner,target,label,reload){
  if(document.getElementById('reviewDialog'))return;
@@ -7,7 +7,7 @@ export function reviewDialog(cloud,owner,target,label,reload){
  dialog.id='reviewDialog';
  dialog.style.cssText='width:min(390px,88vw);border:0;border-radius:16px;padding:22px;color:#15394a;box-sizing:border-box';
  const icare=target.op==='icare';
- const verb=icare?'簽核 iCare':target.checked?'勾選主管查核':'取消主管查核';
+ const verb=target.op==='icare_green'?'批次簽核 iCare 綠燈':icare?'簽核 iCare':target.checked?'勾選主管查核':'取消主管查核';
  dialog.innerHTML=`<form style="display:grid;gap:12px">
  <strong style="font-size:1.25rem"></strong><div></div>
  ${icare?'<label>處置內容<input maxlength="120" name="note" placeholder="綠燈留空採正常出勤" autocomplete="off"></label><small>請先核對原始紀錄。黃燈及紅燈必須填寫處置。</small>':''}
@@ -17,6 +17,7 @@ export function reviewDialog(cloud,owner,target,label,reload){
  <button type="button" class="icare-refresh">關閉</button></form>`;
  const form=dialog.querySelector('form'),status=form.querySelector('p');
  form.querySelector('strong').textContent=verb;
+ form.querySelector('div').style.cssText='white-space:pre-line;max-height:42vh;overflow:auto;line-height:1.7';
  form.querySelector('div').textContent=target.unit+' · '+label;
  form.querySelectorAll('input').forEach(el=>el.style.cssText='display:block;width:100%;box-sizing:border-box;font-size:16px;padding:9px;margin-top:4px');
  const close=form.querySelector('[type=button]'),submit=form.querySelector('[type=submit]');
@@ -32,7 +33,7 @@ export function reviewDialog(cloud,owner,target,label,reload){
   try{
    await requestBoardConnection(cloud,false,text=>{status.textContent=text;},{...target,owner,note});
    cloud.checkScope(owner);
-   status.textContent='原站已回讀確認。';
+   status.textContent=target.op==='icare_green'?'原站已回讀確認 '+(target.selection.split('1').length-1)+' 筆。':'原站已回讀確認。';
   }catch(e){
    status.textContent=(e.message||'未收到確認')+' 請先核對原站結果再操作。';
   }finally{

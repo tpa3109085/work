@@ -1,3 +1,4 @@
+const greenSelections=new WeakMap();
 const openReviews=new WeakSet();
 const lastSuccessfulRead=new WeakMap();
 /* iCare「今日未填報」：只顯示本分隊 */
@@ -16,6 +17,7 @@ function displayReviewTime(value){
 export function renderIcare(data,root,onReview=null){
  if(!root)return;
  root.replaceChildren();
+ if(!data?.ok||!data.review?.green_token)greenSelections.delete(root);
  const section=element('section',undefined,'board-icare');
  const head=element('div',undefined,'icare-head');
  const headTitle=element('h2','今日未填報｜iCare 生理健康管理');head.append(headTitle);
@@ -50,10 +52,58 @@ export function renderIcare(data,root,onReview=null){
  panel.append(element('h3','近 7 日待簽核紀錄'));
  if(review){
   panel.append(element('small','原站讀取時間 '+displayReviewTime(review.read_at),'board-muted'));
+  const green=review.pending.filter(row=>row.green===true&&row.token&&review.green_token);
+  const ordered=green.map(row=>row.token).sort();
+  const selected=greenSelections.get(root)?.token===review.green_token?greenSelections.get(root).items:new Set();
+  greenSelections.set(root,{token:review.green_token,items:selected});
+  const boxes=[];
+  const all=element('input');all.type='checkbox';
+  all.style.cssText='width:18px;height:18px;vertical-align:middle;accent-color:#126459';
+  const batch=element('button','','icare-refresh');batch.type='button';
+  const update=()=>{
+   all.checked=selected.size===green.length;
+   all.indeterminate=selected.size>0&&!all.checked;
+   batch.disabled=!selected.size;
+   batch.textContent='簽核已選綠燈（'+selected.size+' 筆）';
+   for(const [box,token] of boxes)box.checked=selected.has(token);
+  };
+  if(onReview&&green.length){
+   const actions=element('div',undefined,'icare-chips');
+   const selectAll=element('label',undefined,'icare-refresh');
+   selectAll.append(all,element('span',' 全選綠燈（'+green.length+' 筆）'));
+   all.onchange=()=>{
+    selected.clear();
+    if(all.checked)ordered.forEach(token=>selected.add(token));
+    update();
+   };
+   batch.onclick=()=>{
+    const rows=green.filter(row=>selected.has(row.token));
+    if(!rows.length)return;
+    const selection=ordered.map(token=>selected.has(token)?'1':'0').join('');
+    const summary=rows.map(row=>row.name+' · '+displayReviewTime(row.timestamp)).join('\n');
+    onReview({op:'icare_green',unit:data.unit,token:review.green_token,selection},
+      '近 7 日綠燈 '+rows.length+' 筆，處置為「正常出勤」\n'+summary);
+   };
+   actions.append(selectAll,batch);panel.append(actions);
+  }else if(!review.pending.length){
+   panel.append(element('p','近 7 日沒有待簽核紀錄。','icare-allok'));
+  }else if(onReview){
+   panel.append(element('p','目前沒有可批次簽核的綠燈紀錄。','board-muted'));
+  }
   const list=element('div',undefined,'icare-chips');
   for(const row of review.pending){
-   const chip=element('span',undefined,'icare-chip miss');
-   chip.append(element('span',row.name||'未具名'),element('small',displayReviewTime(row.timestamp)));
+   const eligible=green.includes(row)&&onReview;
+   const chip=element('span',undefined,eligible?'icare-chip':'icare-chip miss');
+   if(eligible){
+    chip.style.background='#e3f6ed';chip.style.color='#125844';
+    const box=element('input');box.type='checkbox';box.style.cssText=all.style.cssText;
+    const label=element('label');label.style.cursor='pointer';
+    label.append(box,element('span',' 綠燈 · '+row.name));
+    box.onchange=()=>{if(box.checked)selected.add(row.token);else selected.delete(row.token);update();};
+    boxes.push([box,row.token]);chip.append(label,element('small',displayReviewTime(row.timestamp)));
+   }else{
+    chip.append(element('span',row.name||'未具名'),element('small',displayReviewTime(row.timestamp)));
+   }
    if(onReview&&row.token){
     const button=element('button','簽核','icare-refresh');button.type='button';
     button.onclick=()=>onReview({op:'icare',unit:data.unit,token:row.token},row.name+' '+displayReviewTime(row.timestamp));
@@ -61,7 +111,7 @@ export function renderIcare(data,root,onReview=null){
    }
    list.append(chip);
   }
-  panel.append(list);
+  update();panel.append(list);
   if(review.older)panel.append(element('p','原站另有較早的待簽核紀錄，請至原站載入全部。','board-warning'));
  }else panel.append(element('p','尚未取得主管審核資料，請重新整理或至原站確認。','board-warning'));
  const link=element('a','開啟 iCare 原站，登入後選「主管審核」');
@@ -134,7 +184,7 @@ export function renderIcare(data,root,onReview=null){
   reports.append(detail);
  }
 
- section.append(element('p',`資料來源：${ICARE_SOURCE_NAME}（${ICARE_SOURCE_URL}）· ${onReview?'主管可逐筆簽核':'唯讀，簽核請至原站'}。`,'board-note'));
+ section.append(element('p',`資料來源：${ICARE_SOURCE_NAME}（${ICARE_SOURCE_URL}）· ${onReview?'綠燈可批次簽核，其餘請逐筆核對':'唯讀，簽核請至原站'}。`,'board-note'));
  root.append(section);
  return refresh;
 }
