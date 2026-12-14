@@ -1,8 +1,9 @@
 import {readingProgress} from './board-reading.js?v=20261213-reading1';
-import {requestBoardConnection} from './board-control.js?v=20261213-reading1';
+import {requestBoardConnection} from './board-control.js?v=20261214-click1';
+import {reviewDialog} from './board-review.js?v=20261214-click1';
 import {traditionalUi} from './locale.js?v=20261127-entry-repair3';
-import {renderDutyCards} from './duty-cards.js?v=20261213-section-times1';
-import {renderIcare} from './icare.js?v=20261213-section-times1';
+import {renderDutyCards} from './duty-cards.js?v=20261214-click1';
+import {renderIcare} from './icare.js?v=20261214-click1';
 import {Cloud} from './api.js?v=20261127-entry-repair3';
 import config from './config.js?v=20261127-entry-repair3';
 import {boardView} from './board-data.js?v=20261204-board-cross-failure1';
@@ -17,20 +18,23 @@ const root=document.getElementById('boardRoot'),icareRoot=document.getElementByI
 document.querySelector('.board-header h1').textContent='分隊即時看板';
 document.querySelector('.board-eyebrow').textContent='工作平臺・消防勤務';
 function selectedUnit(data){const unit=data?.unit||'分隊';document.querySelector('.board-header h1').textContent=unit+'即時看板';document.title=unit+'即時看板';}
-const local=['localhost','127.0.0.1'].includes(location.hostname);
+const local=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('remote')!=='1';
 let loading=false,acting=false,lastData=null,icareLoading=false,readRequest=null,readFailure=null;
 function showReadingProgress(){const progress=readingProgress(lastData,readRequest);if(progress){message.textContent=progress.text;if(progress.failed)readFailure={stamp:lastData?.captured_at,text:progress.text};if(progress.done)readRequest=null;}if(readFailure){if(readFailure.stamp!==lastData?.captured_at)readFailure=null;else message.textContent=readFailure.text;}}
 const cloud=local?null:new Cloud(config);
 const auth=document.createElement('section');auth.className='board-login';auth.hidden=true;
 auth.innerHTML='<h2>登入分隊看板</h2><p>使用管制事項的同一個帳號，查看本機同步的勤務與保養讀數。</p><form><label>電子信箱<input name="email" type="email" autocomplete="username" required></label><label>密碼<input name="password" type="password" autocomplete="current-password" required></label><button type="submit">登入看板</button><p class="board-login-error" role="alert"></p></form>';
 document.querySelector('.board-nav').after(auth);
-function clearPrivate(){readRequest=null;readFailure=null;lastData=null;root.replaceChildren();icareRoot.replaceChildren();message.textContent='';if(cloud)cloud.resetCaches();}
+function clearPrivate(){document.querySelector('#reviewDialog')?.close();readRequest=null;readFailure=null;lastData=null;root.replaceChildren();icareRoot.replaceChildren();message.textContent='';if(cloud)cloud.resetCaches();}
 function showLogin(){clearPrivate();auth.hidden=false;}
 auth.querySelector('form').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget,button=form.querySelector('button'),error=form.querySelector('[role=alert]');button.disabled=true;error.textContent='';try{await cloud.login(form.elements.email.value.trim(),form.elements.password.value);auth.hidden=true;await load();}catch(e){error.textContent=traditionalUi(e.message);}finally{form.elements.password.value='';button.disabled=false;}});
 window.addEventListener('storage',event=>{if(cloud&&event.key===cloud.storageKey){clearPrivate();load();}});
 
 function clock(){document.getElementById('boardClock').textContent=new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});}
 
+function localReview(target,label){
+ reviewDialog(null,'local',target,label,target.op==='icare'?()=>loadIcare(true):load);
+}
 async function loadIcare(refresh=false){
  if(icareLoading||document.hidden)return;icareLoading=true;
  try{
@@ -38,7 +42,7 @@ async function loadIcare(refresh=false){
   const response=await fetch('./api/icare'+(refresh?'?refresh=1':''),{cache:'no-store'});
   if(!response.ok)throw Error('iCare 服務暫時無法連線');
   const data=await response.json();
-  const button=renderIcare(data,icareRoot);
+  const button=renderIcare(data,icareRoot,localReview);
   if(button)button.addEventListener('click',async()=>{button.disabled=true;button.textContent='讀取中…';await loadIcare(true);});
  }catch(error){
   const button=renderIcare({ok:false,error:error.message},icareRoot);
@@ -54,15 +58,18 @@ async function load(){
    auth.hidden=true;
    const payload=await cloud.board();
    if(!payload){clearPrivate();message.textContent='尚未收到此帳號的看板資料。請保持本機電腦及雲端同步開啟。';return;}
-   const view=boardView(payload);lastData=view.duty;selectedUnit(lastData);renderDutyCards(lastData,root,{local:true});
-   const button=renderIcare(view.icare,icareRoot);if(button)button.addEventListener('click',()=>load());
+   const view=boardView(payload);lastData=view.duty;selectedUnit(lastData);
+   const owner=cloud.scope();
+   const onReview=(target,label)=>reviewDialog(cloud,owner,target,label,load);
+   renderDutyCards(lastData,root,{local:true,onReview});
+   const button=renderIcare(view.icare,icareRoot,onReview);if(button)button.addEventListener('click',()=>load());
    const stamp=new Date(payload.synced_at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
    if(!acting)message.textContent='雲端讀數 · 最後資料同步：'+stamp+' · 本機離線時保留最近一次讀數。';
-   document.querySelector('.board-shell footer').textContent='雲端唯讀看板 · 每 60 秒檢查版本，資料變動才下載 · 來源每日 10:00、14:00 採集 · 臺北時間 · 不代勾選';
+   document.querySelector('.board-shell footer').textContent='雲端看板 · 每 60 秒檢查版本，資料變動才下載 · 來源每日 10:00、14:00 採集 · 臺北時間 · 主管確認後寫回原站';
    return;
   }
   const response=await fetch('./api/firemis',{cache:'no-store'});if(!response.ok)throw Error('資料服務暫時無法連線');
-  lastData=await response.json();selectedUnit(lastData);renderDutyCards(lastData,root,{local:true});
+  lastData=await response.json();selectedUnit(lastData);renderDutyCards(lastData,root,{local:true,onReview:localReview});
   const manual=lastData.collection_mode==='manual_chrome'||lastData.collection_mode==='manual_browser'||lastData.collector?.phase==='manual_review';
   document.querySelector('.board-shell footer').textContent=manual?'Chrome 現場核對 · 看板每 15 秒更新顯示 · 持續自動採集尚未連接 · 台北時間 · 只讀取，不代勾選':'自動顯示最新讀數 · 看板每 15 秒更新，來源每日 10:00、14:00 採集 · 臺北時間 · 只讀取，不代勾選';
   if(!acting)message.textContent=traditionalUi(lastData.collector?.message||'尚未啟動採集器，請連接專用 Chrome 並登入消防系統。');

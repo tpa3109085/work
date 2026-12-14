@@ -1,16 +1,24 @@
+const openReviews=new WeakSet();
 const lastSuccessfulRead=new WeakMap();
-/* iCare「今日未填報」：只顯示鹿野分隊 */
+/* iCare「今日未填報」：只顯示本分隊 */
 const ICARE_SOURCE_NAME='iCare';
 const ICARE_SOURCE_URL='ttfd-icare.netlify.app';
 
 const element=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 
-export function renderIcare(data,root){
+function displayReviewTime(value){
+ if(!value)return '—';
+ if(/^\d{4}\//.test(value))return value;
+ const date=new Date(value);
+ return Number.isNaN(date.getTime())?value:date.toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
+}
+
+export function renderIcare(data,root,onReview=null){
  if(!root)return;
  root.replaceChildren();
  const section=element('section',undefined,'board-icare');
  const head=element('div',undefined,'icare-head');
- head.append(element('h2','今日未填報｜iCare 生理健康管理'));
+ const headTitle=element('h2','今日未填報｜iCare 生理健康管理');head.append(headTitle);
  const refresh=element('button','重新整理','icare-refresh');
  refresh.type='button';
  head.append(refresh);
@@ -21,7 +29,7 @@ export function renderIcare(data,root){
  if(!data){section.append(element('p','正在讀取 iCare…','board-muted'));root.append(section);return refresh;}
  if(!data.ok){
   section.append(element('p',data.error||'iCare 暫時無法讀取','board-warning'));
-  section.append(element('p','此區塊只讀取 iCare 的「今日未填報」，不會寫入或代填任何資料。','board-muted'));
+  section.append(element('p','此區塊只讀取 iCare 的「今日未填報」及「主管審核」，不會寫入或代填任何資料。','board-muted'));
   root.append(section);return refresh;
  }
 
@@ -32,8 +40,47 @@ export function renderIcare(data,root){
  meta.textContent=parts.join(' · ');
  section.append(meta);
 
+ const review=data.review;
+ const tabs=element('div',undefined,'icare-chips');
+ const summary=element('button','今日填報','icare-refresh');
+ const supervisor=element('button','主管查核｜'+(review?review.pending.length+' 筆待簽核':'待確認'),'icare-refresh');
+ summary.type=supervisor.type='button';
+ tabs.append(summary,supervisor);section.append(tabs);
+ const panel=element('section');
+ panel.append(element('h3','近 7 日待簽核紀錄'));
+ if(review){
+  panel.append(element('small','原站讀取時間 '+displayReviewTime(review.read_at),'board-muted'));
+  const list=element('div',undefined,'icare-chips');
+  for(const row of review.pending){
+   const chip=element('span',undefined,'icare-chip miss');
+   chip.append(element('span',row.name||'未具名'),element('small',displayReviewTime(row.timestamp)));
+   if(onReview&&row.token){
+    const button=element('button','簽核','icare-refresh');button.type='button';
+    button.onclick=()=>onReview({op:'icare',unit:data.unit,token:row.token},row.name+' '+displayReviewTime(row.timestamp));
+    chip.append(button);
+   }
+   list.append(chip);
+  }
+  panel.append(list);
+  if(review.older)panel.append(element('p','原站另有較早的待簽核紀錄，請至原站載入全部。','board-warning'));
+ }else panel.append(element('p','尚未取得主管審核資料，請重新整理或至原站確認。','board-warning'));
+ const link=element('a','開啟 iCare 原站，登入後選「主管審核」');
+ link.href='https://'+ICARE_SOURCE_URL+'/';link.target='_blank';link.rel='noopener noreferrer';
+ panel.append(link);section.append(panel);
+
+ const reports=element('section');
+ const showReview=active=>{
+  if(active)openReviews.add(root);else openReviews.delete(root);
+  summary.disabled=!active;supervisor.disabled=active;
+  panel.hidden=!active;reports.hidden=active;
+  headTitle.textContent=(active?'主管查核':'今日未填報')+'｜iCare 生理健康管理';
+ };
+ summary.onclick=()=>showReview(false);
+ supervisor.onclick=()=>showReview(true);
+ showReview(openReviews.has(root));
+ section.append(reports);
  if(data.roster_stale){
-  section.append(element('p',`⚠️ iCare 的「當日上班」名單同步日期為 ${data.roster_date||'未知'}，不是今天（${data.date||'—'}），以下結果僅供參考。`,'board-warning'));
+  reports.append(element('p',`⚠️ iCare 的「當日上班」名單同步日期為 ${data.roster_date||'未知'}，不是今天（${data.date||'—'}），以下結果僅供參考。`,'board-warning'));
  }
 
  const kpi=element('div',undefined,'icare-kpi');
@@ -42,10 +89,10 @@ export function renderIcare(data,root){
   card.append(element('b',String(value)),element('span',label));
   kpi.append(card);
  }
- section.append(kpi);
+ reports.append(kpi);
 
  if(!data.total){
-  section.append(element('p',data.note||'今日名單中沒有鹿野分隊的人員','board-muted'));
+  reports.append(element('p',data.note||'今日名單中沒有本分隊的人員','board-muted'));
  }else if(data.missing){
   const chips=element('div',undefined,'icare-chips');
   for(const person of data.unfilled||[]){
@@ -54,9 +101,9 @@ export function renderIcare(data,root){
    if(person.maybe)chip.append(element('small','可能是「'+person.maybe+'」打錯字'));
    chips.append(chip);
   }
-  section.append(element('h3','未填報人員'),chips);
+  reports.append(element('h3','未填報人員'),chips);
  }else{
-  section.append(element('p','✓ 鹿野分隊今日全部已填報','icare-allok'));
+  reports.append(element('p','✓ 本分隊今日全部已填報','icare-allok'));
  }
 
  if(data.filled_people?.length){
@@ -70,7 +117,7 @@ export function renderIcare(data,root){
    chips.append(chip);
   }
   detail.append(chips);
-  section.append(detail);
+  reports.append(detail);
  }
 
  if(data.extra?.length){
@@ -84,10 +131,10 @@ export function renderIcare(data,root){
    chips.append(chip);
   }
   detail.append(chips);
-  section.append(detail);
+  reports.append(detail);
  }
 
- section.append(element('p',`資料來源：${ICARE_SOURCE_NAME}（${ICARE_SOURCE_URL}）· 只讀取，不代填、不寫入。`,'board-note'));
+ section.append(element('p',`資料來源：${ICARE_SOURCE_NAME}（${ICARE_SOURCE_URL}）· ${onReview?'主管可逐筆簽核':'唯讀，簽核請至原站'}。`,'board-note'));
  root.append(section);
  return refresh;
 }

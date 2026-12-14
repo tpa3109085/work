@@ -308,3 +308,21 @@ dialog::backdrop { background: #13223599; }
 .duty-google-direct[aria-disabled="true"] { pointer-events:none; opacity:.5; }
 .duty-google-download { display:flex; margin:14px 0; background:#edf2f8; color:#234d68; }
 .duty-google-help { display:inline-block; margin-top:10px; }
+
+/* Keep native numeric keyboards and a readable result on narrow screens. */
+.salary-settings input[type=text],.salary-settings select {
+ box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:9px 10px;
+ border:1px solid #a9bfd3;border-radius:8px;background:white;color:#143956;font-size:16px;
+}
+.salary-settings input:focus,.salary-settings select:focus {outline:3px solid #a9d2f8;outline-offset:1px}
+.salary-settings .salary-base input {font-weight:700;border-color:#35749c}
+.salary-settings #salaryRate {font-size:1.12rem;font-variant-numeric:tabular-nums}
+.salary-settings .salary-inputs>.salary-rate {background:#e4f4ef;border-radius:10px;padding:9px 12px}
+@media(max-width:600px){
+ .salary-settings .salary-base,.salary-settings .salary-inputs>.salary-rate {grid-column:1/-1}
+ .salary-settings .salary-inputs {align-items:end}
+ .salary-settings .salary-inputs>.salary-rate {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+ .salary-settings .salary-rate output {margin:0}
+ .salary-settings .pay-lookup {margin-bottom:12px}
+ .salary-settings label {min-width:0}
+}

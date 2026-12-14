@@ -1,12 +1,12 @@
 // 入口分流：預設顯示卡片入口；?view=todos 進管制事項；?view=duty 進即時看板；?view=odis 進公文系統
 const VERSION = '20261211-remove-birthdays1';
-const CALENDAR_VERSION = '20261211-remove-birthdays1';
+const CALENDAR_VERSION = '20261214-salary1';
 const ODIS_VERSION = '20261211-remove-birthdays1';
 const params = new URLSearchParams(location.search);
 const view = params.get('view');
 
 if (view === 'duty' || location.hash === '#firemisSection') {
-  await import(`./duty-board.js?v=20261213-reading1`);
+  await import(`./duty-board.js?v=20261214-click1`);
 } else if (view === 'calendar') {
   await import(`./duty-calendar.js?v=${CALENDAR_VERSION}`);
 } else if (view === 'odis') {

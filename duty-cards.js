@@ -86,7 +86,7 @@ function unitSection(data,fresh){
  section.append(element('small','最後成功讀取：'+displayTime(unit.captured_at),'board-muted'));return section;
 }
 
-export function renderDutyCards(data,root,{local=true,disconnected=false}={}){
+export function renderDutyCards(data,root,{local=true,disconnected=false,onReview=null}={}){
  root.replaceChildren();
  if(!local){const card=element('section',undefined,'board-empty');card.append(element('h2','請在本機開啟勤務看板'),element('p','勤務與保養資料保留在安裝 MessageControl 的電腦。'));const a=element('a','開啟本機即時看板');a.href=LOCAL_DUTY_URL;card.append(a);root.append(card);return;}
  data=data||{};const carryover=data.status==='carryover'&&!disconnected;const fresh=(data.status==='ready'||carryover)&&!disconnected;
@@ -104,7 +104,7 @@ export function renderDutyCards(data,root,{local=true,disconnected=false}={}){
  root.append(dutySection(data,fresh),unitSection(data,fresh));
 
  const stats=element('section',undefined,'board-stats');
- for(const [title,value,note] of [['勤務日期',data.date||'—','鹿野分隊'],[carryover?'昨日上班':'當日上班',fresh&&data.roster_valid?`${data.people?.length||0} 人`:'待確認',`日班 ${data.roster?.day_count??'—'} · 夜班 ${data.roster?.night_count??'—'}`],['分隊車輛',data.fleet?String(data.fleet.total||0):'待確認','包含所有車輛，不限上班保管人'],['已填異常',fresh?String(data.abnormal||0):'—','已有記錄，需另行關注']]){const card=element('article',undefined,'board-stat');card.append(element('span',title),element('strong',value),element('small',note));stats.append(card);}root.append(stats);
+ for(const [title,value,note] of [['勤務日期',data.date||'—',data.unit||'分隊'],[carryover?'昨日上班':'當日上班',fresh&&data.roster_valid?`${data.people?.length||0} 人`:'待確認',`日班 ${data.roster?.day_count??'—'} · 夜班 ${data.roster?.night_count??'—'}`],['分隊車輛',data.fleet?String(data.fleet.total||0):'待確認','包含所有車輛，不限上班保管人'],['已填異常',fresh?String(data.abnormal||0):'—','已有記錄，需另行關注']]){const card=element('article',undefined,'board-stat');card.append(element('span',title),element('strong',value),element('small',note));stats.append(card);}root.append(stats);
 
  /* 當日上班名單：標題不帶括號 */
  const roster=element('section',undefined,'board-roster');
@@ -116,6 +116,23 @@ export function renderDutyCards(data,root,{local=true,disconnected=false}={}){
  const fleetSection=element('section',undefined,'board-category board-vehicles');fleetSection.append(element('h2','車輛｜全分隊車輛保養'));
  fleetSection.append(element('small','最後成功讀取：'+displayTime(data.source_times?.vehicles),'board-muted'));
  const fleetGrid=element('div',undefined,'board-people');const fleet=data.fleet;
+ const review=fresh?fleet?.supervisor_checked:null;
+ const reviewLabel=element('label',undefined,'board-badge state-'+(review===true?'checked':review===false?'unchecked':'unknown'));
+ const box=element('input');box.type='checkbox';box.disabled=true;box.checked=review===true;box.indeterminate=typeof review!=='boolean';
+ reviewLabel.append(box,element('span','主管查核｜'+(review===true?'已勾選':review===false?'未勾選':'待確認')));
+ fleetSection.append(reviewLabel);
+ if(onReview&&data.status==='ready'&&fresh&&typeof review==='boolean'&&fleet.review_token){
+  const button=element('button',review?'取消主管查核':'勾選主管查核','icare-refresh');
+  button.type='button';
+  const open=()=>onReview({unit:data.unit,date:data.date,op:'vehicle',checked:!review,token:fleet.review_token},data.date+' 車輛保養');
+  box.disabled=false;
+  reviewLabel.style.cursor=box.style.cursor='pointer';
+  box.onclick=event=>{event.preventDefault();open();};
+  button.onclick=open;
+  fleetSection.append(button);
+ }else if(onReview){
+  fleetSection.append(element('small','請按「立即讀取來源」取得今日查核狀態後再操作。','board-muted'));
+ }
  if(!fleet)fleetSection.append(element('p','全分隊車輛資料待服務更新或下一次採集，不以部分上班人員車輛代替。','board-warning'));
  if(fresh&&fleet?.status==='unknown')fleetSection.append(element('p','部分車輛來源待確認；下列項目依各自明確讀數顯示。','board-warning'));
  for(const vehicle of fleet?.items||[]){
