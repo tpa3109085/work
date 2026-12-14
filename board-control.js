@@ -13,7 +13,8 @@ export async function requestBoardConnection(cloud,connect=true,onProgress=()=>{
  const payload={kind:'mc_odis_request_v1',id,command:connect?'firemis_connect':'firemis_refresh'};
  if(review){
   cloud.checkScope(review.owner);
-  Object.assign(payload,await signReview(review,id));
+  payload.command='board_review';
+  payload.review={...review,confirmed:true,issued:Math.floor(Date.now()/1000)};
   cloud.checkScope(owner);
  }
  await cloud.request('/rest/v1/rpc/mc_cloud_set_assignment',{method:'POST',body:{p_key:ODIS_KEYS.request,p_value:JSON.stringify(payload)}});
@@ -30,14 +31,4 @@ export async function requestBoardConnection(cloud,connect=true,onProgress=()=>{
  }
  if(review)throw Error('尚未確認寫入結果，請先核對原站，勿重複送出。');
  throw Error('尚未收到本機回報，請先檢查本機 Chrome，再決定是否重試。');
-}
-
-export async function signReview(review,id){
- const {key,...fields}=review;
- const body=JSON.stringify({...fields,id,issued:Math.floor(Date.now()/1000)});
- const encoder=new TextEncoder();
- const secret=await crypto.subtle.importKey('raw',encoder.encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']);
- const signature=await crypto.subtle.sign('HMAC',secret,encoder.encode(body));
- const proof=Array.from(new Uint8Array(signature),b=>b.toString(16).padStart(2,'0')).join('');
- return {command:'board_review',body,proof};
 }

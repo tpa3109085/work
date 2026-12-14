@@ -1,9 +1,9 @@
 import {readingProgress} from './board-reading.js?v=20261213-reading1';
-import {requestBoardConnection} from './board-control.js?v=20261214-click1';
-import {reviewDialog} from './board-review.js?v=20261214-click1';
+import {requestBoardConnection} from './board-control.js?v=20261214-login1';
+import {reviewDialog} from './board-review.js?v=20261214-login1';
 import {traditionalUi} from './locale.js?v=20261127-entry-repair3';
-import {renderDutyCards} from './duty-cards.js?v=20261214-click1';
-import {renderIcare} from './icare.js?v=20261214-click1';
+import {renderDutyCards} from './duty-cards.js?v=20261214-login1';
+import {renderIcare} from './icare.js?v=20261214-login1';
 import {Cloud} from './api.js?v=20261127-entry-repair3';
 import config from './config.js?v=20261127-entry-repair3';
 import {boardView} from './board-data.js?v=20261204-board-cross-failure1';
@@ -13,7 +13,7 @@ const ICARE_REFRESH_MS=300000;
 const CLOCK_REFRESH_MS=1000;
 document.title='分隊即時看板';
 document.body.className='duty-board-page';
-document.body.innerHTML=`<main class="board-shell"><header class="board-header platform-header"><div><p class="board-eyebrow eyebrow">工作平臺・消防勤務</p><h1>分隊即時看板</h1><p class="sub">單位狀態與當日勤務為主體 · 車輛保養勾選 · 上班人員火搶裝備勾選 · 今日未填報</p></div><div class="platform-header-meta"><span id="boardClock" class="board-clock platform-clock"></span></div></header><nav class="board-nav platform-nav" aria-label="工作區切換"><a class="back-home" href="./">← 返回入口</a><a class="back-todos" href="./?view=todos">管制事項 ↗</a><a class="back-calendar" href="./?view=calendar">個人勤休月曆</a><a class="back-odis" href="./?view=odis">公文系統 ↗</a><button id="boardConnect" type="button">連接／重新登入消防系統</button><button id="boardRefresh" type="button">立即讀取來源</button><a href="./?view=attendance">差勤系統</a><button id="boardFullscreen" type="button">全螢幕顯示</button></nav><section id="boardRoot" aria-label="勤務與保養卡片"></section><section id="icareRoot" aria-label="iCare 今日未填報"></section><aside class="board-settings"><span id="boardMessage" role="status"></span></aside><footer>自動顯示最新讀數 · 看板每 15 秒更新，來源每日 10:00、14:00 採集 · 臺北時間 · 只讀取，不代勾選</footer></main>`;
+document.body.innerHTML=`<main class="board-shell"><header class="board-header platform-header"><div><p class="board-eyebrow eyebrow">工作平臺・消防勤務</p><h1>分隊即時看板</h1><p class="sub">單位狀態與當日勤務為主體 · 車輛保養勾選 · 上班人員火搶裝備勾選 · 今日未填報</p></div><div class="platform-header-meta"><span id="boardClock" class="board-clock platform-clock"></span></div></header><nav class="board-nav platform-nav" aria-label="工作區切換"><a class="back-home" href="./">← 返回入口</a><a class="back-todos" href="./?view=todos">管制事項 ↗</a><a class="back-calendar" href="./?view=calendar">個人勤休月曆</a><a class="back-odis" href="./?view=odis">公文系統 ↗</a><button id="boardConnect" type="button">連接／重新登入消防系統</button><button id="boardRefresh" type="button">立即讀取來源</button><a href="./?view=attendance">差勤系統</a><button id="boardFullscreen" type="button">全螢幕顯示</button></nav><section id="boardRoot" aria-label="勤務與保養卡片"></section><section id="icareRoot" aria-label="iCare 今日未填報"></section><aside class="board-settings"><span id="boardMessage" role="status"></span></aside><footer>自動顯示最新讀數 · 看板每 15 秒更新，來源每日 10:00、14:00 採集 · 臺北時間 · 登入後可確認主管查核</footer></main>`;
 const root=document.getElementById('boardRoot'),icareRoot=document.getElementById('icareRoot'),message=document.getElementById('boardMessage');
 document.querySelector('.board-header h1').textContent='分隊即時看板';
 document.querySelector('.board-eyebrow').textContent='工作平臺・消防勤務';
@@ -21,7 +21,7 @@ function selectedUnit(data){const unit=data?.unit||'分隊';document.querySelect
 const local=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).get('remote')!=='1';
 let loading=false,acting=false,lastData=null,icareLoading=false,readRequest=null,readFailure=null;
 function showReadingProgress(){const progress=readingProgress(lastData,readRequest);if(progress){message.textContent=progress.text;if(progress.failed)readFailure={stamp:lastData?.captured_at,text:progress.text};if(progress.done)readRequest=null;}if(readFailure){if(readFailure.stamp!==lastData?.captured_at)readFailure=null;else message.textContent=readFailure.text;}}
-const cloud=local?null:new Cloud(config);
+const cloud=new Cloud(config);
 const auth=document.createElement('section');auth.className='board-login';auth.hidden=true;
 auth.innerHTML='<h2>登入分隊看板</h2><p>使用管制事項的同一個帳號，查看本機同步的勤務與保養讀數。</p><form><label>電子信箱<input name="email" type="email" autocomplete="username" required></label><label>密碼<input name="password" type="password" autocomplete="current-password" required></label><button type="submit">登入看板</button><p class="board-login-error" role="alert"></p></form>';
 document.querySelector('.board-nav').after(auth);
@@ -33,7 +33,14 @@ window.addEventListener('storage',event=>{if(cloud&&event.key===cloud.storageKey
 function clock(){document.getElementById('boardClock').textContent=new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});}
 
 function localReview(target,label){
- reviewDialog(null,'local',target,label,target.op==='icare'?()=>loadIcare(true):load);
+ if(!cloud.session()){
+  auth.hidden=false;
+  auth.scrollIntoView({block:'center'});
+  auth.querySelector('input').focus();
+  auth.querySelector('[role=alert]').textContent='請先登入分隊即時看板，登入後再點選查核。';
+  return;
+ }
+ reviewDialog(cloud,cloud.scope(),target,label,target.op==='icare'?()=>loadIcare(true):load);
 }
 async function loadIcare(refresh=false){
  if(icareLoading||document.hidden)return;icareLoading=true;
@@ -71,7 +78,7 @@ async function load(){
   const response=await fetch('./api/firemis',{cache:'no-store'});if(!response.ok)throw Error('資料服務暫時無法連線');
   lastData=await response.json();selectedUnit(lastData);renderDutyCards(lastData,root,{local:true,onReview:localReview});
   const manual=lastData.collection_mode==='manual_chrome'||lastData.collection_mode==='manual_browser'||lastData.collector?.phase==='manual_review';
-  document.querySelector('.board-shell footer').textContent=manual?'Chrome 現場核對 · 看板每 15 秒更新顯示 · 持續自動採集尚未連接 · 台北時間 · 只讀取，不代勾選':'自動顯示最新讀數 · 看板每 15 秒更新，來源每日 10:00、14:00 採集 · 臺北時間 · 只讀取，不代勾選';
+  document.querySelector('.board-shell footer').textContent=manual?'Chrome 現場核對 · 看板每 15 秒更新顯示 · 台北時間 · 登入後可確認主管查核':'自動顯示最新讀數 · 看板每 15 秒更新，來源每日 10:00、14:00 採集 · 臺北時間 · 登入後可確認主管查核';
   if(!acting)message.textContent=traditionalUi(lastData.collector?.message||'尚未啟動採集器，請連接專用 Chrome 並登入消防系統。');
  }catch(error){if(!local){if(!cloud.session()){showLogin();return;}if(lastData)renderDutyCards(boardView({kind:'mc_duty_board_v1',duty:lastData}).duty,root,{local:true});message.textContent='雲端連線中斷，保留上次讀數並自動重試。';}else{renderDutyCards(lastData,root,{local:true,disconnected:true});message.textContent='連線中斷，將自動重試。';}}
  finally{loading=false;showReadingProgress();}
