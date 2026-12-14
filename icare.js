@@ -54,7 +54,8 @@ export function renderIcare(data,root,onReview=null){
   panel.append(element('small','原站讀取時間 '+displayReviewTime(review.read_at),'board-muted'));
   const green=review.pending.filter(row=>row.green===true&&row.token&&review.green_token);
   const ordered=green.map(row=>row.token).sort();
-  const selected=greenSelections.get(root)?.token===review.green_token?greenSelections.get(root).items:new Set();
+  const prior=greenSelections.get(root);
+  const selected=prior&&prior.token===review.green_token?prior.items:new Set();
   greenSelections.set(root,{token:review.green_token,items:selected});
   const boxes=[];
   const all=element('input');all.type='checkbox';
