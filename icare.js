@@ -82,8 +82,8 @@ export function renderIcare(data,root,onReview=null){
     if(!rows.length)return;
     const selection=ordered.map(token=>selected.has(token)?'1':'0').join('');
     const summary=rows.map(row=>row.name+' · '+displayReviewTime(row.timestamp)).join('\n');
-    onReview({op:'icare_green',unit:data.unit,token:review.green_token,selection},
-      '近 7 日綠燈 '+rows.length+' 筆，處置為「正常出勤」\n'+summary);
+    onReview({op:'icare_green',unit:data.unit,token:review.green_token,selection,light:'green',examples:review.options?.green},
+      '近 7 日綠燈 '+rows.length+' 筆，以下紀錄會使用相同處置\n'+summary);
    };
    actions.append(selectAll,batch);panel.append(actions);
   }else if(!review.pending.length){
@@ -92,22 +92,25 @@ export function renderIcare(data,root,onReview=null){
    panel.append(element('p','目前沒有可批次簽核的綠燈紀錄。','board-muted'));
   }
   const list=element('div',undefined,'icare-chips');
+  const colors={red:['紅燈','#ffe3e9','#8a263e'],amber:['黃燈','#fff2c9','#744b00'],green:['綠燈','#e3f6ed','#125844']};
   for(const row of review.pending){
+   const light=row.light||(row.green?'green':'unknown');
+   const [title,bg,fg]=Object.hasOwn(colors,light)?colors[light]:['燈號待確認','#edf2f6','#374957'];
    const eligible=green.includes(row)&&onReview;
    const chip=element('span',undefined,eligible?'icare-chip':'icare-chip miss');
+   chip.style.background=bg;chip.style.color=fg;chip.style.borderColor=fg+'44';
    if(eligible){
-    chip.style.background='#e3f6ed';chip.style.color='#125844';
     const box=element('input');box.type='checkbox';box.style.cssText=all.style.cssText;
     const label=element('label');label.style.cursor='pointer';
     label.append(box,element('span',' 綠燈 · '+row.name));
     box.onchange=()=>{if(box.checked)selected.add(row.token);else selected.delete(row.token);update();};
     boxes.push([box,row.token]);chip.append(label,element('small',displayReviewTime(row.timestamp)));
    }else{
-    chip.append(element('span',row.name||'未具名'),element('small',displayReviewTime(row.timestamp)));
+    chip.append(element('span',title+' · '+(row.name||'未具名')),element('small',displayReviewTime(row.timestamp)));
    }
    if(onReview&&row.token){
     const button=element('button','簽核','icare-refresh');button.type='button';
-    button.onclick=()=>onReview({op:'icare',unit:data.unit,token:row.token},row.name+' '+displayReviewTime(row.timestamp));
+    button.onclick=()=>onReview({op:'icare',unit:data.unit,token:row.token,light,examples:review.options?.[light]},title+' · '+row.name+' '+displayReviewTime(row.timestamp));
     chip.append(button);
    }
    list.append(chip);

@@ -1,9 +1,9 @@
 import {readingProgress} from './board-reading.js?v=20261213-reading1';
-import {requestBoardConnection} from './board-control.js?v=20261214-green2';
-import {reviewDialog} from './board-review.js?v=20261214-green2';
+import {requestBoardConnection} from './board-control.js?v=20261215-lights1';
+import {reviewDialog} from './board-review.js?v=20261215-lights1';
 import {traditionalUi} from './locale.js?v=20261127-entry-repair3';
-import {renderDutyCards} from './duty-cards.js?v=20261214-green2';
-import {renderIcare} from './icare.js?v=20261214-green2';
+import {renderDutyCards} from './duty-cards.js?v=20261215-lights1';
+import {renderIcare} from './icare.js?v=20261215-lights1';
 import {Cloud} from './api.js?v=20261127-entry-repair3';
 import config from './config.js?v=20261127-entry-repair3';
 import {boardView} from './board-data.js?v=20261204-board-cross-failure1';
@@ -13,7 +13,7 @@ const ICARE_REFRESH_MS=300000;
 const CLOCK_REFRESH_MS=1000;
 document.title='分隊即時看板';
 document.body.className='duty-board-page';
-document.body.innerHTML=`<main class="board-shell"><header class="board-header platform-header"><div><p class="board-eyebrow eyebrow">工作平臺・消防勤務</p><h1>分隊即時看板</h1><p class="sub">單位狀態與當日勤務為主體 · 車輛保養勾選 · 上班人員火搶裝備勾選 · 今日未填報</p></div><div class="platform-header-meta"><span id="boardClock" class="board-clock platform-clock"></span></div></header><nav class="board-nav platform-nav" aria-label="工作區切換"><a class="back-home" href="./">← 返回入口</a><a class="back-todos" href="./?view=todos">管制事項 ↗</a><a class="back-calendar" href="./?view=calendar">個人勤休月曆</a><a class="back-odis" href="./?view=odis">公文系統 ↗</a><button id="boardConnect" type="button">連接／重新登入消防系統</button><button id="boardRefresh" type="button">立即讀取來源</button><a href="./?view=attendance">差勤系統</a><button id="boardFullscreen" type="button">全螢幕顯示</button></nav><section id="boardRoot" aria-label="勤務與保養卡片"></section><section id="icareRoot" aria-label="iCare 今日未填報"></section><aside class="board-settings"><span id="boardMessage" role="status"></span></aside><footer>自動顯示最新讀數 · 看板每 15 秒更新，來源每日 10:00、14:00 採集 · 臺北時間 · 登入後可確認主管查核</footer></main>`;
+document.body.innerHTML=`<main class="board-shell"><header class="board-header platform-header"><div><p class="board-eyebrow eyebrow">工作平臺・消防勤務</p><h1>分隊即時看板</h1><p class="sub">單位狀態與當日勤務為主體 · 車輛保養勾選 · 上班人員火搶裝備勾選 · 今日未填報</p></div><div class="platform-header-meta"><span id="boardClock" class="board-clock platform-clock"></span></div></header><nav class="board-nav platform-nav" aria-label="工作區切換"><a class="back-home" href="./">← 返回入口</a><a class="back-todos" href="./?view=todos">管制事項 ↗</a><a class="back-calendar" href="./?view=calendar">個人勤休月曆</a><a class="back-odis" href="./?view=odis">公文系統 ↗</a><button id="boardRefresh" type="button">立即讀取來源</button><a href="./?view=attendance">差勤系統</a><button id="boardFullscreen" type="button">全螢幕顯示</button></nav><section id="boardRoot" aria-label="勤務與保養卡片"></section><section id="icareRoot" aria-label="iCare 今日未填報"></section><aside class="board-settings"><span id="boardMessage" role="status"></span></aside><footer>自動顯示最新讀數 · 看板每 15 秒更新，來源每日 10:00、14:00 採集 · 臺北時間 · 登入後可確認主管查核</footer></main>`;
 const root=document.getElementById('boardRoot'),icareRoot=document.getElementById('icareRoot'),message=document.getElementById('boardMessage');
 document.querySelector('.board-header h1').textContent='分隊即時看板';
 document.querySelector('.board-eyebrow').textContent='工作平臺・消防勤務';
@@ -81,18 +81,28 @@ async function load(){
   document.querySelector('.board-shell footer').textContent=manual?'Chrome 現場核對 · 看板每 15 秒更新顯示 · 台北時間 · 登入後可確認主管查核':'自動顯示最新讀數 · 看板每 15 秒更新，來源每日 10:00、14:00 採集 · 臺北時間 · 登入後可確認主管查核';
   if(!acting)message.textContent=traditionalUi(lastData.collector?.message||'尚未啟動採集器，請連接專用 Chrome 並登入消防系統。');
  }catch(error){if(!local){if(!cloud.session()){showLogin();return;}if(lastData)renderDutyCards(boardView({kind:'mc_duty_board_v1',duty:lastData}).duty,root,{local:true});message.textContent='雲端連線中斷，保留上次讀數並自動重試。';}else{renderDutyCards(lastData,root,{local:true,disconnected:true});message.textContent='連線中斷，將自動重試。';}}
- finally{loading=false;showReadingProgress();}
+ finally{loading=false;showReadingProgress();updateSourceButton();}
 }
 
+const sourceButton=document.getElementById('boardRefresh');
+function needsConnection(){
+ return ['needs_login','stopped','stalled'].includes(lastData?.collector?.status)||lastData?.collector?.phase==='login';
+}
+function updateSourceButton(){
+ const reconnect=needsConnection();
+ const busy=acting||(!reconnect&&!!readRequest&&Date.now()-readRequest.started<90000);
+ sourceButton.disabled=busy;
+ sourceButton.textContent=busy?'讀取中…':reconnect?'重新連線並讀取':'立即讀取來源';
+ sourceButton.title=reconnect?'開啟本機 Chrome，登入後自動讀取':'沿用目前登入讀取消防系統';
+}
 async function action(connect){
  if(acting)return;acting=true;readFailure=null;readRequest={previous:lastData?.captured_at,started:Date.now()};
- const buttons=[document.getElementById('boardConnect'),document.getElementById('boardRefresh')];buttons.forEach(b=>b.disabled=true);
+ updateSourceButton();
  message.textContent=connect?'正在連接消防系統，請完成登入…':'已提出讀取要求，等待本機處理…';
  try{if(!local){await requestBoardConnection(cloud,connect,text=>{message.textContent=text;});await load();showReadingProgress();return;}const response=await fetch('./api/firemis-refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({connect})});if(!response.ok)throw Error('啟動失敗');await load();showReadingProgress();}
- catch(error){readRequest=null;message.textContent=traditionalUi(error.message||'無法啟動讀取，請檢查本機服務。');readFailure={stamp:lastData?.captured_at,text:message.textContent};}finally{acting=false;buttons.forEach(b=>b.disabled=false);}
+ catch(error){readRequest=null;message.textContent=traditionalUi(error.message||'無法啟動讀取，請檢查本機服務。');readFailure={stamp:lastData?.captured_at,text:message.textContent};}finally{acting=false;updateSourceButton();}
 }
-document.getElementById('boardConnect').addEventListener('click',()=>action(true));
-document.getElementById('boardRefresh').addEventListener('click',()=>action(false));
+sourceButton.addEventListener('click',()=>action(needsConnection()));
 
 document.getElementById('boardFullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{message.textContent='此瀏覽器不支援全螢幕，可直接放大視窗。';}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){clock();load();loadIcare();}});
