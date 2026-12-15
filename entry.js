@@ -1,5 +1,5 @@
 // 入口分流：預設顯示卡片入口；?view=todos 進管制事項；?view=duty 進即時看板；?view=odis 進公文系統
-const VERSION = '20261211-remove-birthdays1';
+const VERSION = '20261215-cloudpolicy3';
 const CALENDAR_VERSION = '20261214-salary1';
 const ODIS_VERSION = '20261211-remove-birthdays1';
 const params = new URLSearchParams(location.search);

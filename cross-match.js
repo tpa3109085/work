@@ -70,7 +70,8 @@ function deadlineOrder(row){
 
 function mergePair({email,line,score,evidence}){
  const sources=sourceRows(email,line);
- const manual=[email,line].filter(row=>row.deadline?.manual&&row.deadline.day).sort((a,b)=>deadlineOrder(a).localeCompare(deadlineOrder(b)));
+ const lead=[email,line].sort((a,b)=>(PRIORITY_ORDER[a.priority]??5)-(PRIORITY_ORDER[b.priority]??5))[0];
+ const manual=[email,line].filter(row=>row.deadline?.manual).sort((a,b)=>deadlineOrder(a).localeCompare(deadlineOrder(b)));
  const analysis=[email,line].filter(row=>row.analysis_date).sort((a,b)=>deadlineOrder(a).localeCompare(deadlineOrder(b)));
  const deadlineSource=manual[0]||analysis[0]||email;
  const assignments=unique([email.assignment,line.assignment]);
@@ -79,8 +80,11 @@ function mergePair({email,line,score,evidence}){
  const keys=unique([email.todo_key,line.todo_key]);
  return {
   ...email,
+  category:lead.category,categoryName:lead.categoryName,reply:email.reply||line.reply,
+  escalation:lead.escalation,reason:lead.reason,basePriority:lead.basePriority,locked:lead.locked,
+  originalPriority:lead.originalPriority,deadline:deadlineSource.deadline,
   todo_key:email.todo_key,
-  task:email.task||line.task,
+  task:unique([email.task,line.task]).join(' ／ '),
   source_type:'Email+LINE',
   source_types:['Email','LINE'],
   linked_todo_keys:keys,
@@ -114,8 +118,19 @@ export function applyCrossMatches(rows,threshold=DEFAULT_THRESHOLD){
   const taskScore=crossSimilarity(email.task,line.task);
   const score=Math.max(taskScore,crossSimilarity(email.subject,line.task));
   const evidence=explicitEvidence(email,line);
-  const automatic=evidence==='公文文號一致'||Boolean(evidence&&taskScore>=threshold);
-  if(evidence||score>=threshold)candidates.push({score,email,line,evidence,automatic});
+  const sameDay=email.deadline?.day&&email.deadline.day===line.deadline?.day;
+  const conflict=email.deadline?.day&&line.deadline?.day&&!sameDay;
+  const ids=t=>new Set(normalize(t).match(/[0-9]{2,}/g)||[]);
+  const left=ids(email.task),right=ids(line.task);
+  const different=left.size&&right.size&&![...left].some(i=>right.has(i));
+  const enough=Math.min(normalize(email.task).length,normalize(line.task).length)>=8;
+  const strong=enough&&(taskScore>=.78||(sameDay&&taskScore>=.60));
+  // A long shared form title can identify the same file even when actions differ.
+  const titleMatch=(score>=threshold||evidence==='公文標題一致')&&Array.from(normalize(line.task).matchAll(/(?=([\u4e00-\u9fff]{14,32}?(?:清冊|調查表|申請表|計畫書|名冊)))/g)).some(m=>normalize(email.task+' '+email.subject).includes(m[1]));
+  const doc=evidence==='公文文號一致';
+  const compatibleState=Boolean(email.completed)===Boolean(line.completed);
+  const automatic=doc||(!different&&!conflict&&compatibleState&&(strong||titleMatch||Boolean(evidence&&taskScore>=threshold)));
+  if(evidence||score>=threshold)candidates.push({score,email,line,evidence:evidence||(automatic?'交辦內容高度相似':''),automatic});
  }
  candidates.sort((a,b)=>Number(b.automatic)-Number(a.automatic)||b.score-a.score);
  const used=new Set(),merged=new Map(),removed=new Set();
@@ -139,3 +154,4 @@ export async function updateLinkedKeys(row,update){
  const results=await Promise.allSettled(keys.map(update)),failed=results.filter(result=>result.status==='rejected');
  if(failed.length)throw Error(`有 ${failed.length} 個來源狀態未更新；請重新操作以同步全部來源。${failed[0].reason?.message||''}`);
 }
+

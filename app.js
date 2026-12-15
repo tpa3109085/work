@@ -1,3 +1,4 @@
+import {effective} from './policy.js?v=20261215-cloudpolicy3';
 import {calendarEventUrl} from './calendar.js?v=20261208-code-review1';
 import {LocalCloud} from './local.js?v=20261208-code-review1';
 import {GroupSettings,readRegistry,bindGroupSettingsLink} from './groups.js?v=20261208-code-review1';
@@ -12,13 +13,13 @@ import {selectDashboardView} from './dashboard.js?v=20261208-code-review1';
 import {AssignmentDrafts,sortTasks,resetFilters,matchesSmartSearch} from './workspace.js?v=20261208-code-review1';
 import {paintUrgency,renderUrgencySummary} from './urgency.js?v=20261208-code-review1';
 import config from './config.js?v=20261208-code-review1';
-import {Cloud} from './api.js?v=20261208-code-review1';
+import {Cloud} from './api.js?v=20261215-cloudpolicy3';
 import {deadline,mergeRows,validDate,validTime} from './core.js?v=20261208-code-review1';
-import {applyCrossMatches,updateLinkedKeys} from './cross-match.js?v=20261208-code-review1';
+import {applyCrossMatches,updateLinkedKeys} from './cross-match.js?v=20261215-cloudpolicy3';
 const REMOTE_POLL_MS=5000;
 const URGENCY_REFRESH_MS=60000;
 const DATA_REFRESH_MS=120000;
-const APP_BUILD='20261205-email-line-merge1';
+const APP_BUILD='20261215-cloudpolicy3';
 const $=id=>document.getElementById(id);
 bindGroupSettingsLink($('groupSettingsLink'),$('groupSettingsPanel'));
 prepareImagePanel();
@@ -29,7 +30,7 @@ if($('status')&&![...$('status').options].some(option=>option.value==='24小時�
 if(!$('urgencySortNote')&&$('sort')){
  const note=document.createElement('p');note.id='urgencySortNote';note.className='urgency-sort-note';note.textContent='急迫事項優先：已逾期 → 24 小時內到期 → 其他事項；同類別依截止時間排序。';$('sort').closest('.toolbar').after(note);
 }
-if($('appVersion'))$('appVersion').textContent='主畫面版 · 20261208-phase1';
+if($('appVersion'))$('appVersion').textContent='主畫面版 · 20261215-cloudpolicy3';
 let remote,groupControls;
 let removedSources=[];
 let cloud,all=[],editing=null,busy=false;
@@ -95,14 +96,50 @@ function syncBulkActions(rows=[]) {
  }
 }
 
+function matchesPolicy(x){
+ const v=$('policyFilter').value;
+ return !v||x.category===v||(v==='reply'&&x.reply)||(v==='up'&&x.escalation)||(v==='training'&&['P1-D','P1-E'].includes(x.category));
+}
+function showPolicy(data){
+ const filter=$('policyFilter');
+ for(const row of all)if(row.category&&![...filter.options].some(o=>o.value===row.category))
+   filter.add(new Option(row.category+' '+row.categoryName,row.category));
+ const notices=data.notices||[];
+ $('noticePanel').hidden=!notices.length;
+ const refresh=()=>{
+  const kind=$('noticeKind').value;
+  $('noticeList').replaceChildren(...notices.filter(n=>!kind||n.priority===kind).map(n=>{
+    const p=node('p'),a=node('a',n.priority+' · '+n.label+' ｜ '+n.text);
+    if(n.url){a.href=n.url;a.target='_blank';a.rel='noopener';}p.append(a);return p;
+  }));
+ };
+ $('noticeKind').onchange=refresh;refresh();
+}
+$('policyFilter').addEventListener('change',()=>render());
+
+function historyView(data){
+ const rows=mergeRows(data.history||[],data.states);
+ $('historyPanel').hidden=!rows.length;
+ $('historyCount').textContent='歷史來源 · '+rows.length+' 筆（未完成 '+rows.filter(x=>!x.completed).length+'）';
+ function draw(){
+  if(!$('historyPanel').open)return;
+  const q=$('historyQuery').value.trim().toLowerCase(),s=$('historyState').value;
+  const found=rows.filter(x=>(!s||x.completed===(s==='done'))&&[x.subject,x.task,x.assignment].join(' ').toLowerCase().includes(q));
+  $('historyRows').replaceChildren(node('p','符合 '+found.length+' 筆'),...found.map(x=>{
+    const d=node('details');d.append(node('summary',[x.source_type,x.completed?'已完成':'未完成',x.task].join(' · ')),
+      node('p',[x.subject,x.deadline.label,x.deadline.display,x.assignment].filter(Boolean).join(' ｜ ')));return d;
+  }));
+ }
+ $('historyPanel').ontoggle=draw;$('historyQuery').oninput=draw;$('historyState').onchange=draw;draw();
+}
 function render(){
- const now=new Date();for(const row of all)row.deadline=deadline(row,row.state,now);
+ const now=new Date();for(const row of all){row.deadline=deadline(row,row.state,now);if(!row.linked_todo_keys)effective(row,now);}
  const pending=all.filter(x=>!x.completed),count=s=>pending.filter(x=>x.deadline.status===s).length;
  $('stats').replaceChildren(...[['今日待辦',count('今天到期'),'today','今日截止 · 優先處理'],['逾期未完成',count('已逾期'),'overdue','已超過期限 · 立即追蹤'],['未完成',pending.length,'pending','所有待處理事項'],['已完成',all.length-pending.length,'done','查看完成紀錄'],['待辦總數',all.length,'all','查看全部事項']].map(([label,value,view,hint])=>{const card=node('button',undefined,'stat stat-'+view);card.type='button';card.dataset.view=view;card.setAttribute('aria-pressed','false');card.append(node('span',label),node('strong',String(value)),node('small',hint+' ↗'));card.addEventListener('click',()=>selectDashboard(view));return card;}));
  $('deadlineTracking').replaceChildren(...[['7 日內到期','next7'],['明日到期','tomorrow']].map(([label,view])=>{const card=node('button',undefined,'stat stat-'+view);card.type='button';card.dataset.view=view;card.append(node('span',label),node('strong',String(all.filter(x=>inDueWindow(x,view)).length)),node('small','點選查看相關事項 ↗'));card.addEventListener('click',()=>selectDashboard(view));return card;}));
  renderUrgencySummary($('reminders'),all,selectDashboard,now);
  const query=$('search').value.toLowerCase().trim();
- const rows=sortTasks(all.filter(x=>matchesSource(x,$('source').value)&&(!$('priority').value||x.priority===$('priority').value)&&matchesDueFilter(x,$('status').value)&&(!$('completion').value||(x.completed?$('completion').value==='done':$('completion').value==='pending'))&&matchesSmartSearch(x,query)),$('sort').value,now);
+ const rows=sortTasks(all.filter(x=>matchesPolicy(x)&&matchesSource(x,$('source').value)&&(!$('priority').value||x.priority===$('priority').value)&&matchesDueFilter(x,$('status').value)&&(!$('completion').value||(x.completed?$('completion').value==='done':$('completion').value==='pending'))&&matchesSmartSearch(x,query)),$('sort').value,now);
  $('urgencySortNote').hidden=$('sort').value!=='urgency';
  $('filterSummary').textContent=[
   $('completion').selectedOptions[0]?.textContent,
@@ -131,6 +168,10 @@ function render(){
    const completed=node('td');completed.append(check);const priority=node('td',x.priority,'priority '+x.priority);
   const task=node('td',undefined,'task');const source=original(x);const title=node('button',x.task,'task-title task-link');title.type='button';title.setAttribute('aria-expanded','false');title.addEventListener('click',()=>{source.open=!source.open;title.setAttribute('aria-expanded',String(source.open));});source.addEventListener('toggle',()=>title.setAttribute('aria-expanded',String(source.open)));
   const noteDiv=node('div',x.sources?.length>1?`郵件 + LINE · ${x.sources.map(source=>source.subject).filter(Boolean).join('／')}`:`${x.source_type} · ${x.subject||''}`,'task-note');
+  if(x.category){
+    noteDiv.append(node('div',[x.category+' '+x.categoryName,x.reply?'需回覆':'',x.locked?'特殊規則保護':'',x.escalation?x.basePriority+' → '+x.priority+' '+x.escalation:''].filter(Boolean).join(' · ')));
+    const info=node('details');info.append(node('summary','優先級依據'),node('p','原始 '+x.originalPriority+' ｜ 分類後 '+x.basePriority+' ｜ 目前 '+x.priority+' ｜ '+(x.reason||x.categoryName)));noteDiv.append(info);
+  }
   if(x.cross_match){
     const text=x.cross_match.state==='merged'?'已合併為同一管制事項':`疑似同一管制事項，待核對（相似度 ${Math.round(x.cross_match.similarity*100)}%）`;
     const badge=node('span',` [🔗 ${text}]`,'cross-match-badge');
@@ -151,10 +192,10 @@ function render(){
  }));
  syncBulkActions(rows);
 }
-function selectDashboard(view){selectDashboardView(view,document,render);}
+function selectDashboard(view){$('policyFilter').value='';selectDashboardView(view,document,render);}
 function refreshUrgentDeadlines(){
  if(document.hidden||!cloud?.session())return;
- const now=new Date();for(const row of all)row.deadline=deadline(row,row.state,now);
+ const now=new Date();for(const row of all){row.deadline=deadline(row,row.state,now);if(!row.linked_todo_keys)effective(row,now);}
  const interacting=editing||drafts.size||document.querySelector('.original[open]')||document.activeElement?.matches('input,textarea,select,button');
  if(!interacting){render();return;}
  // Update only indicators while someone is editing or reading; do not replace or move their row.
@@ -165,7 +206,7 @@ function refreshUrgentDeadlines(){
 setInterval(refreshUrgentDeadlines,URGENCY_REFRESH_MS);
 async function load({reconcile=false}={}){
  if(document.hidden||editing||document.querySelector('.original[open]')||document.activeElement?.matches('.assignment-editor'))return;
- try{const data=await cloud.data({reconcile});all=applyCrossMatches(mergeRows(data.todos,data.states));drafts.setScope(cloud.local?cloud.url:cloud.session()?.user?.id);drafts.reconcile(all);if(cloud.local)groupControls.update(data.registry||readRegistry(data.todos));else await remote?.refresh();renderSourceOptions($('source'),all,removedSources);if(cloud.local)renderImages(readImages(data.todos),$('imagesPanel'),{link:linkLocalImage});else{syncGalleryScope();renderGallery();if($('imagesPanel').open)await loadGallery();} renderAutomation(readAutomation(data.states),$('automationPanel'),{onRetryGroup:async group=>{const tools=$('toolsPanel');if(tools)tools.open=true;const panel=$('remoteControl');if(panel)panel.open=true;remote.input.value=group;remote.form.scrollIntoView({behavior:'smooth',block:'center'});await remote.submit();}});$('loginPanel').hidden=true;$('workspace').hidden=false;$('error').textContent='';$('updated').textContent='資料讀取時間：'+new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})+' · 台北時間';render();}
+ try{const data=await cloud.data({reconcile});all=applyCrossMatches(mergeRows(data.todos,data.states).map(x=>effective(x)));showPolicy(data);historyView(data);drafts.setScope(cloud.local?cloud.url:cloud.session()?.user?.id);drafts.reconcile(all);if(cloud.local)groupControls.update(data.registry||readRegistry(data.todos));else await remote?.refresh();renderSourceOptions($('source'),all,removedSources);if(cloud.local)renderImages(readImages(data.todos),$('imagesPanel'),{link:linkLocalImage});else{syncGalleryScope();renderGallery();if($('imagesPanel').open)await loadGallery();} renderAutomation(readAutomation(data.states),$('automationPanel'),{onRetryGroup:async group=>{const tools=$('toolsPanel');if(tools)tools.open=true;const panel=$('remoteControl');if(panel)panel.open=true;remote.input.value=group;remote.form.scrollIntoView({behavior:'smooth',block:'center'});await remote.submit();}});$('loginPanel').hidden=true;$('workspace').hidden=false;$('error').textContent='';$('updated').textContent='資料讀取時間：'+new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})+' · 台北時間';render();}
  catch(e){if(!cloud.session())showLogin();$('loginError').textContent=$('error').textContent=e.message;}
 }
 function syncGalleryScope(){const owner=cloud.session()?.user?.id||'session';if(owner!==galleryOwner){galleryOwner=owner;galleryRows=[];galleryLoaded=false;}}
@@ -195,7 +236,7 @@ async function saveDeadline(mode,clear=false){
 }
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginButton').disabled=true;$('loginError').textContent='';try{await cloud.login($('email').value.trim(),$('password').value);$('password').value='';await load();}catch(error){$('loginError').textContent=error.message;}finally{$('loginButton').disabled=false;}});
 $('refresh').addEventListener('click',()=>load({reconcile:true}));
-$('resetFilters').addEventListener('click',()=>{resetFilters(document);render();});
+$('resetFilters').addEventListener('click',()=>{$('policyFilter').value='';resetFilters(document);render();});
 $('bulkMode').addEventListener('click',()=>{
  bulkMode=!bulkMode;
  if(!bulkMode)selectedKeys.clear();

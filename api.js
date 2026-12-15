@@ -94,7 +94,17 @@ export class Cloud{
   this.listCache={owner,todos,states,reconciledAt,cursorMode:boundary?'server':'record',todoCursor:boundary||newest(todoChanges,['synced_at'],previous?.todoCursor),stateCursor:boundary||newest(stateChanges,['completed_updated_at','deadline_updated_at','assignment_updated_at'],previous?.stateCursor)};
   const rows=[...todos.values()].filter(r=>r.analysis_note!==HIDDEN_SOURCE_NOTE);
   this.versions=new Map(rows.map(r=>[r.todo_key,r.synced_at]));
-  return {todos:rows,states:[...states.values()]};
+  const key='7064a36c54e35977e4e086cc3cd6ffca2339fc5fc585daea2a4a9ae0d7d34ea1',index=todos.get(key);
+  if(!index)return {todos:rows,states:[...states.values()]};
+  this.versions.set(key,index.synced_at);
+  const policy=JSON.parse(await this.original(key));this.checkScope(owner);
+  if(policy.kind!=='mc_policy_v1'||!policy.items)throw Error('工作分類索引格式錯誤');
+  const current=[],history=[];
+  for(const row of rows){
+    const info=policy.items[row.todo_key];
+    if(info)current.push({...row,...info});else history.push(row);
+  }
+  return {todos:current,history,notices:policy.notices||[],states:[...states.values()]};
  }
 
  async board(){
