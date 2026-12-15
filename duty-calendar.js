@@ -119,7 +119,8 @@ const number = (form,name) => value(form,name) === '' ? null : Number(value(form
 const dayIndex = date => Date.parse(date+'T00:00:00Z')/86400000;
 function persist() {
   const latest=readDirectory();
-  if (latest) directory.people={...latest.people,[directory.activeId]:state};
+  if (latest?.removed?.[directory.activeId]) return false;
+  if (latest) directory={...latest,activeId:directory.activeId,people:{...latest.people,[directory.activeId]:state}};
   try {
     localStorage.setItem(key,JSON.stringify(directory));
     return true;
@@ -159,6 +160,49 @@ if (!existingDirectory) {
     }
   }
 }
+const removePerson=document.createElement('button');
+const restorePerson=document.createElement('button');
+removePerson.type=restorePerson.type='button';
+removePerson.id='deletePerson';
+removePerson.textContent='刪除人員';
+restorePerson.id='restorePerson';
+restorePerson.textContent='還原人員';
+$('renamePerson').after(removePerson,restorePerson);
+function personNotice(text){
+  $('peopleStatus').hidden=false;
+  $('peopleStatus').textContent=text;
+}
+function changeRoster(restore){
+  const current=readDirectory()||structuredClone(directory);
+  current.removed??={};
+  const id=restore?Object.keys(current.removed).at(-1):directory.activeId;
+  const from=restore?current.removed:current.people;
+  const to=restore?current.people:current.removed;
+  const person=from[id];
+  if(!person||(!restore&&person.name!==state.name))return personNotice('名單已變更，請重新整理後再操作。');
+  if(!restore&&Object.keys(current.people).length<2)return personNotice('至少保留一位人員，請先新增人員。');
+  if(restore&&Object.values(to).some(p=>p.name.toLocaleLowerCase()===person.name.toLocaleLowerCase()))
+    return personNotice('已有同名人員，請先更改現有人員名稱再還原。');
+  const question=restore?'還原「'+person.name+'」及其勤休紀錄？':'確定刪除「'+person.name+'」？此瀏覽器會保留勤休紀錄，可按「還原人員」復原。';
+  if(!window.confirm(question))return;
+  try{
+    const latest=readDirectory();
+    if(latest && JSON.stringify({...latest,removed:latest.removed||{}})!==JSON.stringify(current))
+      return personNotice('名單已變更，請重新整理後再操作。');
+    to[id]=person;
+    delete from[id];
+    current.activeId=restore?id:Object.keys(current.people)[0];
+    localStorage.setItem(key,JSON.stringify(current));
+  }catch{return personNotice('瀏覽器無法儲存，名單未變更。');}
+  directory=current;
+  state=current.people[current.activeId];
+  month=state.month;
+  $('settingsMessage').textContent='';
+  fillPeople();fillSettings();render();
+  personNotice((restore?'已還原':'已刪除')+'「'+person.name+'」。目前顯示「'+state.name+'」。');
+}
+removePerson.onclick=()=>changeRoster(false);
+restorePerson.onclick=()=>changeRoster(true);
 function fillPeople() {
   const select=$('peopleSelect');
   select.replaceChildren();
@@ -169,10 +213,13 @@ function fillPeople() {
     select.append(option);
   }
   select.value=directory.activeId;
+  removePerson.disabled=select.options.length<2;
+  removePerson.title=removePerson.disabled?'至少保留一位人員，請先新增人員':'移除目前選取的人員';
+  restorePerson.hidden=!Object.keys(directory.removed||{}).length;
 }
 function selectPerson(id) {
   const latest=readDirectory();
-  if (latest) directory.people={...directory.people,...latest.people};
+  if (latest) directory={...latest,activeId:directory.activeId};
   if (!Object.hasOwn(directory.people,id)) return;
   directory.activeId=id;
   state=directory.people[id];
@@ -205,7 +252,7 @@ personForm.onsubmit=e=>{
   const name=value(personForm,'name').trim();
   const feedback=$('personMessage');
   const latest=readDirectory();
-  if (latest) directory.people={...directory.people,...latest.people};
+  if (latest) directory={...latest,activeId:directory.activeId};
   if (!name) {
     feedback.textContent='請輸入姓名或代號。';
     return;
@@ -215,6 +262,7 @@ personForm.onsubmit=e=>{
     feedback.textContent='已有同名人員，請加上可辨識的代號。';
     return;
   }
+  if (editingPerson && !directory.people[directory.activeId]) {feedback.textContent='此人員已在其他分頁刪除，請重新整理。';return;}
   if (editingPerson) {
     state=directory.people[directory.activeId];
     state.name=name;
