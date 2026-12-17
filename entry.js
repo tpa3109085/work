@@ -6,7 +6,7 @@ const params = new URLSearchParams(location.search);
 const view = params.get('view');
 
 if (view === 'duty' || location.hash === '#firemisSection') {
-  await import(`./duty-board.js?v=20261215-lights1`);
+  await import(`./duty-board.js?v=20261217-morning1`);
 } else if (view === 'calendar') {
   await import(`./duty-calendar.js?v=${CALENDAR_VERSION}`);
 } else if (view === 'odis') {

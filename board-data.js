@@ -3,7 +3,7 @@ export const BOARD_KEY='f604e848c93226a82c2abf7cac60b7b5d7bfdc153ce711c9372a9631
 const TAIPEI_TIME_ZONE='Asia/Taipei';
 const DATA_STALE_MINUTES=10;
 const CARRYOVER_MAX_AGE_MS=26*60*60000;
-const CARRYOVER_CUTOFF_HOUR=10;
+const CARRYOVER_CUTOFF_HOUR=8;
 const DATE_PATTERN=['year','month','day'];
 
 const taipeiParts=now=>{

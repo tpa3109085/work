@@ -50,7 +50,7 @@ function collectionBar(data,fresh,manual){
  if(manual)head.append(element('span','現場核對','collection-tag'));
  const detail=element('details',undefined,'collection-detail');
  detail.append(element('summary','詳細狀態'));
- detail.append(element('p',`每日 10:00、14:00（臺北時間） · 下次：${displayTime(schedule.next_run)}`,'board-muted'));
+ detail.append(element('p',`每日 08:00、10:00、14:00（臺北時間） · 下次：${displayTime(schedule.next_run)}`,'board-muted'));
  detail.append(element('p',`最後心跳：${displayTime(data.collector?.heartbeat_at)} · 資料讀取：${displayTime(data.captured_at)}`,'board-muted'));
  const reminder=data.reminder;
  if(reminder?.enabled){const statuses={preview:'預覽，未送出',sent:'已送出',no_omissions:'無缺漏，不推播',already_attempted:'今日已處理',failed_or_uncertain:'送出結果待確認，不自動重送',not_sent_retryable:'LINE 忙碌，等待重試',disabled:'未啟用',outside_delivery_window:'非推播時段',paused:'已暫停'};detail.append(element('p',`每日 10:00 缺漏提醒 → ${reminder.group} · ${statuses[reminder.status]||'等待首次執行'}${reminder.at?' · '+displayTime(reminder.at):''}`,'board-reminder'));}
@@ -96,7 +96,7 @@ export function renderDutyCards(data,root,{local=true,disconnected=false,onRevie
  status.append(element('strong',fresh?(carryover?'● 昨日最後有效讀數':manual?'● Chrome 現場核對':'● 資料有效'):disconnected?'● 連線中斷':'● 等待有效資料'),element('span','來源讀取：'+time));
  root.append(status);
  if(!fresh)root.append(element('p',data.captured_at?'目前為歷史讀數，暫不判定已完成或漏勾。':'尚未取得勤務資料，請先完成消防系統連接。','board-warning'));
- else if(carryover)root.append(element('p',`今日 10:00 首次採集前，暫時沿用 ${data.date||'昨日'} 最後一筆已驗證勾選狀態；勤務日期仍標示原日期，不視為今日漏勾。`,'board-warning'));
+ else if(carryover)root.append(element('p',`今日 08:00 首次採集前，暫時沿用 ${data.date||'昨日'} 最後一筆已驗證勾選狀態；勤務日期仍標示原日期，不視為今日漏勾。`,'board-warning'));
  else if(data.aged)root.append(element('p',`資料為今日較早的讀數（${data.data_age_minutes} 分鐘前），勾選狀態仍以該次讀取為準；要最新請按「立即讀取來源」。`,'board-muted'));
 
  if(fresh&&data.collection_warning)root.append(element('p','採集目前停止或失敗；保留今日上次成功核對的勾選狀態，並非即時讀數。','board-warning'));
