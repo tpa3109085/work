@@ -31,3 +31,13 @@
 a.approval-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:10px;background:#116774;color:white;font-weight:700;text-decoration:none}
 a.approval-link:hover{background:#094b55}
 @media(max-width:540px){a.approval-link{flex:1 0 100%;box-sizing:border-box}.approval-actions{gap:8px}}
+
+.approve-button{min-height:44px;padding:10px 15px;border-radius:10px;background:#fff;border:1px solid #88aab3;color:#164c59;font:inherit;font-weight:700;cursor:pointer}
+.approve-final{color:white;background:#116774;border-color:#116774}
+.approve-button:disabled{opacity:.48;cursor:default}
+.approve-row{display:flex;gap:12px;align-items:flex-start;line-height:1.7;overflow-wrap:anywhere}
+.approve-row input{width:23px;height:23px;flex:none;accent-color:#116774}
+.approve-dialog{border:0;border-radius:16px;max-width:min(520px,84vw);max-height:82vh;overflow:auto;color:#20354d;line-height:1.6;overflow-wrap:anywhere}
+.approve-dialog::backdrop{background:#102a40aa}
+.approve-dialog .approval-actions{position:sticky;bottom:0;background:white;padding:12px 0}
+@media(max-width:540px){.approve-final{flex:1 1 100%}.attendance-panel{padding:16px}}
