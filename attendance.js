@@ -60,6 +60,19 @@ async function remoteAttendance(){
   throw Error('等待本機差勤服務逾時，請稍後手動重試。');
 }
 
+function linkApproval(link) {
+  const update = () => {
+    const url = new URL('https://oa.taitung.gov.tw/ssoIndex.do');
+    url.searchParams.set('apOu', 'webitr');
+    url.searchParams.set('datetime1', String(Date.now()));
+    link.href = url.href;
+  };
+  update();
+  link.addEventListener('click', update);
+}
+const approvalLink = document.getElementById('approvalLink');
+linkApproval(approvalLink);
+
 function render(data) {
   const panel = el('section', undefined, 'attendance-panel');
   panel.setAttribute('aria-labelledby', 'attendanceSummary');
@@ -88,7 +101,13 @@ function render(data) {
       if (item.unit) details.append(el('p', item.unit, 'attendance-unit'));
       if (item.submitted_at) details.append(el('p', `申請時間：${item.submitted_at}`, 'attendance-time'));
       heading.append(details, el('span', item.status || '待批核', 'attendance-badge'));
-      card.append(heading);
+      const link = approvalLink.cloneNode(true);
+      link.removeAttribute('id');
+      link.setAttribute('aria-label', '同意批核，前往原系統核對' + (item.applicant || '') + '的案件（另開分頁）');
+      linkApproval(link);
+      const actions = el('div', undefined, 'approval-actions');
+      actions.append(el('small', '到原系統選取這筆案件並確認送出'), link);
+      card.append(heading, actions);
       list.append(card);
     }
     panel.append(list);

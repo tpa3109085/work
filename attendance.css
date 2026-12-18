@@ -21,3 +21,13 @@
 .attendance-start:hover{background:#125563}
 .attendance-start:focus-visible{outline:3px solid #123d55;outline-offset:3px}
 @media(max-width:600px){.attendance-shell{padding:20px 14px}.attendance-header{align-items:flex-start;padding:20px}.attendance-header h1{font-size:27px}.attendance-case-heading{flex-direction:column}.attendance-badge{order:-1}}
+
+.approval-entry,.approval-actions{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.approval-entry{padding:18px 22px;border:1px solid #b4d7db;background:#f0faf9;border-radius:14px}
+.approval-entry>div{flex:1 1 300px}
+.approval-entry p,.approval-actions small{color:#456073;font-size:14px;line-height:1.65;margin:4px 0 0}
+.approval-entry p a{color:#075e69}
+.approval-actions{margin-top:14px;padding-top:12px;border-top:1px solid #dce5ec}
+a.approval-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:10px;background:#116774;color:white;font-weight:700;text-decoration:none}
+a.approval-link:hover{background:#094b55}
+@media(max-width:540px){a.approval-link{flex:1 0 100%;box-sizing:border-box}.approval-actions{gap:8px}}
