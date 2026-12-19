@@ -60,19 +60,6 @@ async function remoteAttendance(payload){
   throw Error('等待本機差勤服務逾時，請稍後手動重試。');
 }
 
-function linkApproval(link) {
-  const update = () => {
-    const url = new URL('https://oa.taitung.gov.tw/ssoIndex.do');
-    url.searchParams.set('apOu', 'webitr');
-    url.searchParams.set('datetime1', String(Date.now()));
-    link.href = url.href;
-  };
-  update();
-  link.addEventListener('click', update);
-}
-const approvalLink = document.getElementById('approvalLink');
-linkApproval(approvalLink);
-
 function summary(item) {
   return [item.applicant,item.unit,item.type,[item.start,item.end].filter(Boolean).join(' 至 '),
     item.hours!=null?'時數 '+item.hours:'',item.submitted_at?'申請時間 '+item.submitted_at:''].filter(Boolean).join(' · ');

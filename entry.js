@@ -12,7 +12,7 @@ if (view === 'duty' || location.hash === '#firemisSection') {
 } else if (view === 'odis') {
   location.replace(`./odis.html?v=${ODIS_VERSION}`);
 } else if (view === 'attendance') {
-  location.replace(`./attendance.html?v=20261218-review2`);
+  location.replace(`./attendance.html?v=20261218-review3`);
 } else if (view === 'todos') {
   document.body.className = 'todos-page';
   const automationStyle=document.querySelector('link[href*="automation.css"]');
