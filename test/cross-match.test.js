@@ -84,3 +84,14 @@ test('shared state updates every source key, including when one update fails',as
  }),/1 個來源狀態未更新/);
  assert.deepEqual(keys,['e','l']);
 });
+
+test('merged steps retain separate completion and stay grouped after reload',()=>{
+ const rows=[
+  {todo_key:'e',source_type:'Email',task:'完成消防安全設備改善資料彙整並上傳',completed:false},
+  {todo_key:'l',source_type:'LINE',task:'完成消防安全設備改善資料彙整並上傳',completed:true}
+ ];
+ const [item]=applyCrossMatches(rows);
+ assert.deepEqual(item.sources.map(step=>step.completed),[false,true]);
+ assert.equal(item.completed,false);
+ assert.equal(applyCrossMatches(rows.map(row=>({...row,completed:true})))[0].completed,true);
+});

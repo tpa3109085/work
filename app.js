@@ -15,7 +15,7 @@ import {paintUrgency,renderUrgencySummary} from './urgency.js?v=20261208-code-re
 import config from './config.js?v=20261208-code-review1';
 import {Cloud} from './api.js?v=20261215-cloudpolicy3';
 import {deadline,mergeRows,validDate,validTime} from './core.js?v=20261208-code-review1';
-import {applyCrossMatches,updateLinkedKeys} from './cross-match.js?v=20261215-cloudpolicy3';
+import {applyCrossMatches,updateLinkedKeys} from './cross-match.js?v=steps1';
 const REMOTE_POLL_MS=5000;
 const URGENCY_REFRESH_MS=60000;
 const DATA_REFRESH_MS=120000;
@@ -54,7 +54,7 @@ function original(row){
    disclosure.addEventListener('toggle',async()=>{
     if(!disclosure.open||loaded||loading)return;
     loading=true;content.textContent='正在載入原文……';
-    try{source.original_text=await cloud.original(source.todo_key);renderOriginal(content,source.original_text,{task:row.task,priority:row.priority,assigned_to:row.assigned_to,deadline:row.deadline.display,completed:row.completed,assignment:row.assignment});loaded=true;}
+    try{source.original_text=await cloud.original(source.todo_key);renderOriginal(content,source.original_text,{task:row.task,priority:row.priority,assigned_to:row.assigned_to,deadline:row.deadline.display,completed:source.completed,assignment:row.assignment});loaded=true;}
     catch(error){content.textContent=error.message;}
     finally{loading=false;}
    });
@@ -152,7 +152,12 @@ function render(){
  $('empty').hidden=!!rows.length;
  $('rows').replaceChildren(...rows.map(x=>{
   const row=node('tr',undefined,x.completed?'done':x.deadline.status==='已逾期'?'overdue-row':x.deadline.status==='今天到期'?'today-row':'');row.dataset.todoKey=x.todo_key;const check=node('input',undefined,'check');check.type='checkbox';check.checked=x.completed;check.setAttribute('aria-label','標記完成');
-   if(bulkMode){
+   if(x.sources?.length>1){
+    check.disabled=true;
+    check.indeterminate=x.sources.some(step=>step.completed)&&!x.completed;
+    check.setAttribute('aria-label','請逐項勾選合併待辦的完成步驟');
+   }
+   if(bulkMode && !check.disabled){
     check.checked=selectedKeys.has(x.todo_key);
     check.setAttribute('aria-label','選取此待辦');
    }
@@ -179,7 +184,34 @@ function render(){
     badge.style.fontSize='12px';
     noteDiv.append(badge);
   }
-  task.append(title,noteDiv,source);
+  task.append(title,noteDiv);
+  if(x.sources?.length>1){
+   const steps=node('fieldset',undefined,'linked-steps');
+   const finished=x.sources.filter(step=>step.completed).length;
+   steps.append(node('legend',`完成步驟 ${finished}/${x.sources.length}`));
+   for(const step of x.sources){
+    const line=node('div');
+    const label=node('label');
+    const input=node('input');
+    input.type='checkbox';
+    input.checked=step.completed;
+    label.append(input,document.createTextNode(' '+(step.source_type==='LINE'?'LINE':'郵件')+' · '+step.task));
+    line.append(label);steps.append(line);
+    input.addEventListener('change',async()=>{
+     const checked=input.checked;
+     steps.disabled=true;
+     try{
+      await cloud.complete(step.todo_key,checked);
+      await load();
+     }catch(error){
+      input.checked=step.completed;
+      $('error').textContent=error.message;
+     }finally{steps.disabled=false;}
+    });
+   }
+   task.append(steps);
+  }
+  task.append(source);
   task.prepend(node('span','','urgency-badge'));
   const owner=node('td',x.assigned_to||'待確認','owner');const due=node('td',undefined,'deadline-cell');due.append(node('span',x.deadline.display,'badge deadline-date '+(!x.completed&&x.deadline.status==='已逾期'?'overdue':!x.completed&&x.deadline.status==='今天到期'?'today':'')),node('div',x.deadline.status+' · '+x.deadline.label,'task-note deadline-status'));
   const edit=node('button','修改期限','secondary small');edit.addEventListener('click',()=>openDeadline(x));due.append(edit);const calendar=node('button','加入 Google 日曆','secondary small calendar-link');calendar.type='button';calendar.title='帶入原文文字，開啟可編輯行程後再儲存';calendar.addEventListener('click',async()=>{

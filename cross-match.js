@@ -58,6 +58,7 @@ function sourceRows(email,line){
   subject:row.subject||'',
   task:row.task,
   source_url:row.source_url||'',
+  completed:Boolean(row.completed),
   original_text:row.original_text
  }));
 }
@@ -128,8 +129,7 @@ export function applyCrossMatches(rows,threshold=DEFAULT_THRESHOLD){
   // A long shared form title can identify the same file even when actions differ.
   const titleMatch=(score>=threshold||evidence==='公文標題一致')&&Array.from(normalize(line.task).matchAll(/(?=([\u4e00-\u9fff]{14,32}?(?:清冊|調查表|申請表|計畫書|名冊)))/g)).some(m=>normalize(email.task+' '+email.subject).includes(m[1]));
   const doc=evidence==='公文文號一致';
-  const compatibleState=Boolean(email.completed)===Boolean(line.completed);
-  const automatic=doc||(!different&&!conflict&&compatibleState&&(strong||titleMatch||Boolean(evidence&&taskScore>=threshold)));
+  const automatic=doc||(!different&&!conflict&&(strong||titleMatch||Boolean(evidence&&taskScore>=threshold)));
   if(evidence||score>=threshold)candidates.push({score,email,line,evidence:evidence||(automatic?'交辦內容高度相似':''),automatic});
  }
  candidates.sort((a,b)=>Number(b.automatic)-Number(a.automatic)||b.score-a.score);
