@@ -107,6 +107,7 @@ function render() {
    logout.addEventListener('click',async()=>{logout.disabled=true;try{await cloud.logout();status.textContent='已登出';}catch{status.textContent='已清除本機登入狀態';}finally{logout.hidden=true;logout.disabled=false;}});
    window.addEventListener('storage',event=>{if(event.key===cloud.storageKey)logout.hidden=!cloud.session();});
   }
+  const manage=el('a','系統管理中心');manage.href='./management.html';nav.prepend(manage);
   host.append(head, nav, grid, foot);
 
   clock();
