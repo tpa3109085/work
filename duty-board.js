@@ -57,6 +57,13 @@ async function loadIcare(refresh=false){
  }finally{icareLoading=false;}
 }
 
+function freshness(){
+ const raw=lastData?.daily_duty?.captured_at;
+ const fmt=t=>new Date(t).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
+ const slot=lastData?.schedule?.last;
+ const warning=slot?.status==='failed'?'⚠ 最近採集失敗，顯示上次讀數 · ':'';
+ document.querySelector('.board-shell footer').textContent+=' · '+warning+'勤務來源 '+(raw?fmt(raw):'時間待確認')+' · 網頁讀取 '+fmt(Date.now());
+}
 async function load(){
  if(loading||document.hidden)return;loading=true;
  try{
@@ -72,14 +79,14 @@ async function load(){
    const button=renderIcare(view.icare,icareRoot,onReview);if(button)button.addEventListener('click',()=>load());
    const stamp=new Date(payload.synced_at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
    if(!acting)message.textContent='雲端讀數 · 最後資料同步：'+stamp+' · 本機離線時保留最近一次讀數。';
-   document.querySelector('.board-shell footer').textContent='雲端看板 · 每 60 秒檢查版本，資料變動才下載 · 來源每日 08:00、10:00、14:00 採集 · 臺北時間 · 主管確認後寫回原站';
+   document.querySelector('.board-shell footer').textContent='雲端看板 · 每 60 秒檢查版本，資料變動才下載 · 來源每日 08:00、10:00、14:00 採集 · 臺北時間 · 主管確認後寫回原站';freshness();
    return;
   }
   const response=await fetch('./api/firemis',{cache:'no-store'});if(!response.ok)throw Error('資料服務暫時無法連線');
   lastData=await response.json();selectedUnit(lastData);renderDutyCards(lastData,root,{local:true,onReview:localReview});
   const manual=lastData.collection_mode==='manual_chrome'||lastData.collection_mode==='manual_browser'||lastData.collector?.phase==='manual_review';
   document.querySelector('.board-shell footer').textContent=manual?'Chrome 現場核對 · 看板每 15 秒更新顯示 · 台北時間 · 登入後可確認主管查核':'自動顯示最新讀數 · 看板每 15 秒更新，來源每日 08:00、10:00、14:00 採集 · 臺北時間 · 登入後可確認主管查核';
-  if(!acting)message.textContent=traditionalUi(lastData.collector?.message||'尚未啟動採集器，請連接專用 Chrome 並登入消防系統。');
+  freshness();if(!acting)message.textContent=traditionalUi(lastData.collector?.message||'尚未啟動採集器，請連接專用 Chrome 並登入消防系統。');
  }catch(error){if(!local){if(!cloud.session()){showLogin();return;}if(lastData)renderDutyCards(boardView({kind:'mc_duty_board_v1',duty:lastData}).duty,root,{local:true});message.textContent='雲端連線中斷，保留上次讀數並自動重試。';}else{renderDutyCards(lastData,root,{local:true,disconnected:true});message.textContent='連線中斷，將自動重試。';}}
  finally{loading=false;showReadingProgress();updateSourceButton();}
 }

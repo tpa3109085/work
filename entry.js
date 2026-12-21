@@ -6,7 +6,7 @@ const params = new URLSearchParams(location.search);
 const view = params.get('view');
 
 if (view === 'duty' || location.hash === '#firemisSection') {
-  await import(`./duty-board.js?v=20261217-morning1`);
+  await import(`./duty-board.js?v=20261221-p12`);
 } else if (view === 'calendar') {
   await import(`./duty-calendar.js?v=${CALENDAR_VERSION}`);
 } else if (view === 'odis') {
@@ -23,7 +23,7 @@ if (view === 'duty' || location.hash === '#firemisSection') {
     const style = document.createElement('link'); style.rel = 'stylesheet';
     style.href = `./urgency.css?v=${VERSION}`; document.head.append(style);
   }
-  await import(`./app.js?v=${VERSION}-steps1`);
+  await import(`./app.js?v=${VERSION}-p12`);
 } else {
   // 首頁固定顯示四個入口；工作清單及登入表單只在管制事項頁載入。
   document.body.className = 'home-page';

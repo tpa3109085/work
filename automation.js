@@ -18,7 +18,7 @@ export function readAutomation(states){
 }
 export function renderAutomation(report,panel,{onRetryGroup}={}){
  if(!panel)return;
- const labels={success:'成功',failed:'失敗',partial:'部分失敗',review:'待核對',running:'執行中',unknown:'尚無紀錄'};
+ const labels={success:'成功',failed:'失敗',partial:'部分完成',review:'待核對',running:'執行中',unknown:'尚無紀錄'};
  const make=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=traditionalUi(text);if(cls)e.className=cls;return e;};
  const summary=panel.querySelector('summary'),body=panel.querySelector('.automation-body');
  const candidate=panel.querySelector('#imagesPanel');
