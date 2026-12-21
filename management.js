@@ -1,7 +1,7 @@
 import {Cloud} from './api.js?v=20261221-4';
 import config from './config.js?v=20261221-4';
 import {AUTOMATION_KEY,readAutomation,automationIsOld} from './automation.js?v=20261221-p3';
-const version='20261221.4',local=['localhost','127.0.0.1'].includes(location.hostname);
+const version='20261221.5',local=['localhost','127.0.0.1'].includes(location.hostname);
 const cloud=local?null:new Cloud(config);
 const $=id=>document.getElementById(id);
 function el(tag,text='',cls=''){const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
@@ -52,7 +52,7 @@ function archive(p,r){
   $('approve').onclick=async()=>{$('approve').disabled=true;$('review').close();try{await run({op:'confirm',token:v.token,phrase:$('answer').value})}catch(e){alert(e.message)}};
   $('review').showModal()
  });preview.disabled=true;
- for(const x of r.saved){const row=add(p,'div','','row');add(row,'span',x.title,'grow');button(row,'還原到清單',()=>confirm('還原這筆待辦？')&&run({op:'undo',key:x.key}))}
+ for(const x of r.saved){const row=add(p,'div','','row');add(row,'span',x.title,'grow');if(x.review_after)add(row,'small',Date.now()<Date.parse(x.review_after)?'回收區保留至 '+fmt(x.review_after):'已滿 7 天，待人工核對');button(row,'還原到清單',()=>confirm('還原這筆待辦？')&&run({op:'undo',key:x.key}))}
 }
 function render(r){
  const c=r.center||{},host=$('content');host.replaceChildren();
@@ -72,6 +72,19 @@ function render(r){
   if(local&&x.name.startsWith('郵件')&&['partial','failed'].includes(x.status))button(jobs,'重試未完成郵件分析',()=>confirm('重新分析失敗及待分析郵件？')&&run({op:'mail'}))
  }
  link(jobs,'前往看板查看或重讀來源','./?view=duty');
+ const policy=panel(host,'資料保存期限');
+ if(c.v===version){
+  for(const [days,text] of [[14,'暫存、截圖、OCR、匯出檔、已完成待辦、自動備份、公文快取'],[30,'LINE 圖片、郵件附件、系統日誌'],[60,'自訂一般文件'],[90,'郵件與 LINE 原文、AI 分析、差勤歷史、手動備份、清理紀錄、未完成待辦提醒']]){
+   const row=add(policy,'div','','row');add(row,'b',days+' 天','pill');add(row,'span',text,'grow')
+  }
+  add(policy,'p','每日 02:00 起檢查，喚醒後補檢。到期只提示，確認封存後保留 7 天，期滿仍須人工核對。','dim');
+  if(r.policy?.counts){
+   const labels={temp:'暫存',screens:'截圖',ocr:'OCR',exports:'匯出檔',daily:'自動備份',odis:'公文快取',images:'LINE 圖片',attachments:'郵件附件',logs:'系統日誌',documents:'一般文件',mail:'郵件',line:'LINE 原文',analysis:'AI 分析',duty:'差勤歷史',manual:'手動備份',cleanup:'清理紀錄'};
+   const list=add(policy,'details','','sp');add(list,'summary','到期數量預覽 · '+fmt(r.policy.at));
+   add(list,'small','依資料日期或檔案修改時間統計，包含受保護資料，並非可刪除清單。');
+   for(const [k,n] of Object.entries(r.policy.counts)){const row=add(list,'div','','bar');add(row,'span',labels[k]||k);add(row,'b',String(n))}
+  }
+ }else add(policy,'p','請等候後台回報新版設定。');
  archive(panel(host,'到期資料與封存'),r);
  const backup=panel(host,'備份與還原');
  add(backup,'p',c.d?'最近驗證備份 · '+c.d.replace(/(....)(..)(..)_(..)(..)(..)/,'$1/$2/$3 $4:$5:$6'):'尚無管理中心備份');
