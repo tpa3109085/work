@@ -5,7 +5,7 @@ const HEARTBEAT_MIN_SECONDS=0;
 const HEARTBEAT_MAX_SECONDS=3600;
 const HEARTBEAT_STALE_GRACE_MS=180000;
 const HEARTBEAT_STALE_MIN_MS=300000;
-const ITEM_REPORT_LIMIT=10;
+const ITEM_REPORT_LIMIT=12;
 const NOTE_MAX_LENGTH=200;
 const GROUP_NAME_MAX_LENGTH=100;
 const FAILURE_STATUSES=new Set(['failed','partial']);
@@ -61,5 +61,7 @@ export function renderAutomation(report,panel,{onRetryGroup}={}){
   if(download&&gallery){const content=row.querySelector('.image-gallery');if(content)row.append(content);}
   body.append(row);
  }
- body.append(make('p','此處顯示各流程最近一次執行結果；日期不同代表尚未執行今天的排程。','automation-time'));
+ const guard=items.find(item=>item.name==='到期清理保護');
+ if(guard)body.prepend(make('p',old?'上次回報為到期保護模式，請核對最新同步時間。':'到期保護已啟用 · 啟動時只預覽，保留人工紀錄。','automation-time'));
+ body.append(make('p','各項時間為最近執行紀錄。休眠補採以實際讀取時間為準。','automation-time'));
 }
