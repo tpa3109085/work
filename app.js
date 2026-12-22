@@ -1,8 +1,8 @@
 import {effective} from './policy.js?v=20261215-cloudpolicy3';
 import {calendarEventUrl} from './calendar.js?v=20261208-code-review1';
 import {LocalCloud} from './local.js?v=20261208-code-review1';
-import {GroupSettings,readRegistry,bindGroupSettingsLink} from './groups.js?v=20261208-code-review1';
-import {RemoteControl} from './remote.js?v=20261208-code-review1';
+import {GroupSettings,readRegistry,bindGroupSettingsLink} from './groups.js?v=20261222-retry2';
+import {RemoteControl} from './remote.js?v=20261222-retry2';
 import {matchesSource,renderSourceOptions} from './sources.js?v=20261208-code-review1';
 import {renderOriginal} from './originals.js?v=20261208-code-review1';
 import {readImages,renderImages} from './images.js?v=20261208-code-review1';
@@ -39,7 +39,7 @@ const selectedKeys=new Set();
 let bulkMode=false;
 const drafts=new AssignmentDrafts();
 try{cloud=['127.0.0.1','localhost'].includes(location.hostname)?new LocalCloud():new Cloud(config);}catch{$('setup').hidden=false;$('loginButton').disabled=true;}
-if(cloud){remote=new RemoteControl(cloud,$('remoteControl'));groupControls=new GroupSettings(cloud,$('groupSettingsPanel'),registry=>{removedSources=registry.removed||[];renderSourceOptions($('source'),all,removedSources);if(!document.activeElement?.matches('textarea,input'))render();});remote.onRegistry=registry=>groupControls.update(registry);setInterval(()=>{if(!document.hidden)remote.refresh();},REMOTE_POLL_MS);if(cloud.local){$('localShortcut').hidden=true;$('loginPanel').hidden=true;$('workspace').hidden=false;}}
+if(cloud){remote=new RemoteControl(cloud,$('remoteControl'));groupControls=new GroupSettings(cloud,$('groupSettingsPanel'),registry=>{removedSources=registry.removed||[];renderSourceOptions($('source'),all,removedSources);if(!document.activeElement?.matches('textarea,input'))render();},remote);remote.onRegistry=registry=>groupControls.update(registry);setInterval(()=>{if(!document.hidden)remote.refresh();},REMOTE_POLL_MS);if(cloud.local){$('localShortcut').hidden=true;$('loginPanel').hidden=true;$('workspace').hidden=false;}}
 function showLogin(){all=[];galleryRows=[];galleryLoaded=false;galleryOwner=null;renderImages([], $('imagesPanel'));$('rows').replaceChildren();$('workspace').hidden=true;$('loginPanel').hidden=false;}
 function node(tag,text,className){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(className)e.className=className;return e;}
 function original(row){

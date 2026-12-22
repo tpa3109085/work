@@ -39,10 +39,11 @@ export class RemoteControl{
    this.progress.dataset.status=response.status;
   }else if(last&&request?.id===last){this.progress.textContent=waiting?'任務已送出，等待本機接收……':'任務未在有效期內收到回報，請重新提交。';}
  }
- async submit(){
+ async submit(value=this.input.value){
+  if(this.pending)return {ok:false,error:'已有任務正在提交，請稍候。'};
   let failure='';this.pending=true;this.button.disabled=true;
   try{
-   const group=validateRemoteGroup(this.input.value);
+   const group=validateRemoteGroup(value);
    const states=await this.cloud.request('/rest/v1/mc_cloud_state?todo_key=in.('+Object.values(REMOTE_KEYS).join(',')+')&select=todo_key,assignment_status,assignment_updated_at');this.update(states);
    const host=remoteRecord(states,REMOTE_KEYS.host),existing=remoteRecord(states,REMOTE_KEYS.request),response=remoteRecord(states,REMOTE_KEYS.response);
    if(!onlineHost(host))throw Error('本機未連線，請先啟動本機電腦和雲端同步');
@@ -50,7 +51,8 @@ export class RemoteControl{
    const id=crypto.randomUUID().replaceAll('-','');
    await this.cloud.setAssignment(REMOTE_KEYS.request,JSON.stringify({kind:REMOTE_KIND,id,device:host.device,command:'export_analyze',group}));
    this.clearFailure();this.cloud.storage.setItem(this.storageKey,id);this.progress.textContent='任務已送出，等待本機接收……';this.progress.dataset.status='queued';
-  }catch(error){failure='無法開始：'+traditionalUi(error.message);this.rememberFailure(failure);}
-  finally{this.pending=false;await this.refresh({force:true});if(failure)this.rememberFailure(failure);}
+  }catch(error){failure=error?.name==='SyntaxError'||/expected pattern|unexpected token|invalid json/i.test(error?.message||'')?'服務回應格式異常，請先查看任務狀態，勿重複提交。':traditionalUi(error.message);this.rememberFailure('無法開始：'+failure);}
+  finally{this.pending=false;await this.refresh({force:true});if(failure)this.rememberFailure('無法開始：'+failure);}
+  return failure?{ok:false,error:failure}:{ok:true};
  }
 }

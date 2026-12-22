@@ -1,4 +1,4 @@
-import {REMOTE_KEYS,REMOTE_KIND,onlineHost,remoteRecord} from './remote.js?v=20261208-code-review1';
+import {REMOTE_KEYS,REMOTE_KIND,onlineHost,remoteRecord} from './remote.js?v=20261222-retry2';
 const GROUP_OPTION_LABELS=[['export_enabled','每日 10:00、18:00 匯出'],['analyze_enabled','繼續分析管制']];
 const SETTINGS_TIMEOUT_MS=600000;
 const SETTINGS_POLL_ATTEMPTS=30;
@@ -18,7 +18,7 @@ export function bindGroupSettingsLink(link,panel){
  panel.addEventListener('toggle',sync);sync();return true;
 }
 export class GroupSettings{
- constructor(cloud,panel,changed){this.cloud=cloud;this.panel=panel;this.changed=changed;this.registry={groups:[],removed:[]};this.busy=false;this.signature='';}
+ constructor(cloud,panel,changed,remote){this.remote=remote;this.cloud=cloud;this.panel=panel;this.changed=changed;this.registry={groups:[],removed:[]};this.busy=false;this.signature='';}
  update(registry){if(!registry)return;this.registry=registry;const signature=JSON.stringify(registry);if(signature===this.signature)return;this.signature=signature;this.render();this.changed(registry);}
  render(){
   const host=this.panel.querySelector('.group-grid');host.replaceChildren();
@@ -32,18 +32,18 @@ export class GroupSettings{
    wrap.append(box,make('span',label));row.append(wrap);
   }
   const rerun=make('button','立即重新執行');rerun.type='button';rerun.className='group-rerun';rerun.disabled=this.busy;rerun.onclick=async()=>{
-   rerun.disabled=true;
+   if(this.running||this.busy)return;
+   this.running=true;rerun.disabled=true;
    const status=this.panel.querySelector('.group-message');
    status.textContent=`正在啟動「${item.group_name}」重新執行……`;
    try{
-    const res=await fetch('/api/line-job',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group:item.group_name})});
-    const result=await res.json();
-    if(!res.ok||!result.ok)throw Error(result.error||'啟動失敗');
-    status.textContent=`「${item.group_name}」已開始重新執行，請至上方「自動化執行狀態」或本機控制台查看進度。`;
+    const result=await this.remote.submit(item.group_name);
+    if(!result.ok)throw Error(result.error);
+    status.textContent='「'+item.group_name+'」已提交，請到群組執行狀態查看進度，請勿重複點選。';
    }catch(e){
     status.textContent=`重新執行失敗：${e.message}`;
    }finally{
-    rerun.disabled=false;
+    this.running=false;rerun.disabled=this.busy;
    }
   };
   row.append(rerun);
