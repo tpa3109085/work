@@ -39,6 +39,7 @@ export class RemoteControl{
    this.progress.dataset.status=response.status;
   }else if(last&&request?.id===last){this.progress.textContent=waiting?'任務已送出，等待本機接收……':'任務未在有效期內收到回報，請重新提交。';}
  }
+ waiting(error){this.progress.textContent=error;this.progress.dataset.status='queued';return {ok:false,pending:true,error};}
  async submit(value=this.input.value){
   if(this.pending)return {ok:false,error:'已有任務正在提交，請稍候。'};
   let failure='';this.pending=true;this.button.disabled=true;
@@ -46,8 +47,12 @@ export class RemoteControl{
    const group=validateRemoteGroup(value);
    const states=await this.cloud.request('/rest/v1/mc_cloud_state?todo_key=in.('+Object.values(REMOTE_KEYS).join(',')+')&select=todo_key,assignment_status,assignment_updated_at');this.update(states);
    const host=remoteRecord(states,REMOTE_KEYS.host),existing=remoteRecord(states,REMOTE_KEYS.request),response=remoteRecord(states,REMOTE_KEYS.response);
-   if(!onlineHost(host))throw Error('本機未連線，請先啟動本機電腦和雲端同步');
-   if(host.status==='busy'||(existing&&Date.now()-new Date(existing.serverUpdatedAt).getTime()<PENDING_REQUEST_MS&&!(response?.request_id===existing.id&&!ACTIVE.has(response.status))))throw Error('已有任務正在等待或執行，請等候完成');
+   const matching=existing&&response?.request_id===existing.id;
+   const active=matching&&ACTIVE.has(response.status);
+   const remaining=existing?Math.ceil((PENDING_REQUEST_MS-(Date.now()-Date.parse(existing.serverUpdatedAt)))/1000):0;
+   if(!onlineHost(host))throw Error('電腦未連線，請先確認本機同步登入。若已提交，請勿重複操作。');
+   if(host.status==='busy'||(active&&remaining>0))return this.waiting('電腦正在處理群組任務，未重複提交。');
+   if(!matching&&remaining>0)return this.waiting('前一筆已提交，尚未收到電腦回報。有效期剩 '+Math.min(600,remaining)+' 秒，請確認電腦同步連線，勿重複提交。');
    const id=crypto.randomUUID().replaceAll('-','');
    await this.cloud.setAssignment(REMOTE_KEYS.request,JSON.stringify({kind:REMOTE_KIND,id,device:host.device,command:'export_analyze',group}));
    this.clearFailure();this.cloud.storage.setItem(this.storageKey,id);this.progress.textContent='任務已送出，等待本機接收……';this.progress.dataset.status='queued';

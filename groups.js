@@ -38,6 +38,7 @@ export class GroupSettings{
    status.textContent=`正在啟動「${item.group_name}」重新執行……`;
    try{
     const result=await this.remote.submit(item.group_name);
+    if(result.pending){status.textContent=result.error;return}
     if(!result.ok)throw Error(result.error);
     status.textContent='「'+item.group_name+'」已提交，請到群組執行狀態查看進度，請勿重複點選。';
    }catch(e){
