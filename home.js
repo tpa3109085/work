@@ -10,7 +10,7 @@ const SVG_NS='http://www.w3.org/2000/svg';
 const CARDS = [
   {
     key: 'todos',
-    href: './?view=todos',
+    href: './?view=todos&v=20261222-retry3',
     icon: '☑',
     title: '管制事項',
     desc: '交辦事項清單、期限追蹤、承辦人與交辦情形。可勾選完成、修改期限、查看原文。',

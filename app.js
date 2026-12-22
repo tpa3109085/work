@@ -19,7 +19,7 @@ import {applyCrossMatches,updateLinkedKeys} from './cross-match.js?v=steps1';
 const REMOTE_POLL_MS=5000;
 const URGENCY_REFRESH_MS=60000;
 const DATA_REFRESH_MS=120000;
-const APP_BUILD='20261215-cloudpolicy3';
+const APP_BUILD='20261222-retry3';
 const $=id=>document.getElementById(id);
 bindGroupSettingsLink($('groupSettingsLink'),$('groupSettingsPanel'));
 prepareImagePanel();
@@ -30,7 +30,7 @@ if($('status')&&![...$('status').options].some(option=>option.value==='24小時�
 if(!$('urgencySortNote')&&$('sort')){
  const note=document.createElement('p');note.id='urgencySortNote';note.className='urgency-sort-note';note.textContent='急迫事項優先：已逾期 → 24 小時內到期 → 其他事項；同類別依截止時間排序。';$('sort').closest('.toolbar').after(note);
 }
-if($('appVersion'))$('appVersion').textContent='主畫面版 · 20261215-cloudpolicy3';
+if($('appVersion'))$('appVersion').textContent='主畫面版 · '+APP_BUILD;
 let remote,groupControls;
 let removedSources=[];
 let cloud,all=[],editing=null,busy=false;
@@ -321,7 +321,7 @@ async function resumeHomeScreen(){
  refreshUrgentDeadlines();
  if(document.hidden||editing||drafts.size||document.activeElement?.matches('input,textarea'))return;
  try{
-  const response=await fetch('./version.json',{cache:'no-store'});
+  const response=await fetch('./version.json?from='+APP_BUILD,{cache:'no-store'});
   if(response.ok){const {version}=await response.json();
    if(typeof version==='string'&&/^[a-zA-Z0-9-]+$/.test(version)&&version!==APP_BUILD&&sessionStorage.getItem('mc-reloaded-build')!==version){
     sessionStorage.setItem('mc-reloaded-build',version);const url=new URL(location.href);url.searchParams.set('v',version);location.replace(url.href);return;
