@@ -6,6 +6,6 @@
 </style>
 <header><nav><b>鹿野分隊　/　勤務平台</b><a href="./">首頁</a><a href="./?view=todos">管制事項</a><a href="./?view=duty">即時看板</a></nav></header>
 <main><div class="bar"><h1>系統管理中心</h1><button id="refresh">重新整理</button></div><div class="dim" id="stamp"></div>
-<div role="status" id="notice">正在讀取系統回報…</div><div id="content"></div></main>
+<button type="button" id="officeToggle" aria-expanded="false" aria-controls="office">開啟動態辦公室</button><div hidden id="office"></div><div role="status" id="notice">正在讀取系統回報…</div><div id="content"></div></main>
 <dialog id="review"><h2>確認到期項目</h2><p>封存後會移出管制清單，保留原文、附件及人工紀錄。可在本機還原。</p><div class="scroll" id="chosen"></div><label id="phrase" for="answer"></label><input id="answer" autocomplete="off"><div class="bar sp"><button id="cancel">取消</button><button class="primary" id="approve" disabled>確認封存</button></div></dialog>
-<script type="module" src="./management.js?v=20261221-5"></script></html>
+<script type="module" src="./management.js?v=20261222-office2"></script></html>

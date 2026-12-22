@@ -54,7 +54,22 @@ function archive(p,r){
  });preview.disabled=true;
  for(const x of r.saved){const row=add(p,'div','','row');add(row,'span',x.title,'grow');if(x.review_after)add(row,'small',Date.now()<Date.parse(x.review_after)?'回收區保留至 '+fmt(x.review_after):'已滿 7 天，待人工核對');button(row,'還原到清單',()=>confirm('還原這筆待辦？')&&run({op:'undo',key:x.key}))}
 }
+let office,latest
+function receive(r){latest=r;office?.update(r)}
+$('officeToggle').onclick=async()=>{
+ const btn=$('officeToggle'),host=$('office')
+ btn.disabled=true
+ try{
+ if(!office)office=(await import('./office-live.js?v=20261222-office2')).mount(host,automationIsOld)
+ host.hidden=!host.hidden
+ btn.setAttribute('aria-expanded',String(!host.hidden))
+ btn.textContent=host.hidden?'開啟動態辦公室':'收合動態辦公室'
+ office.update(latest)
+ }catch(e){btn.textContent='辦公室載入失敗，點此重試';console.error(e)}
+ finally{btn.disabled=false}
+}
 function render(r){
+ receive(r)
  const c=r.center||{},host=$('content');host.replaceChildren();
  $('stamp').textContent=(local?'本機':'雲端')+' · 最近回報 '+fmt(r.reported_at)+' · 前端 '+version+' / 後台 '+(c.v||'待同步');
  $('notice').textContent=automationIsOld(r)?'回報已過期，請確認本機連線。':version!==c.v?'前後台版本不同，請重新整理。':'';
@@ -102,11 +117,11 @@ async function load(){
   if(local)r=await api();
   else{const owner=cloud.scope();const rows=await cloud.request('/rest/v1/mc_cloud_state?todo_key=eq.'+AUTOMATION_KEY+'&select=todo_key,assignment_status&limit=1');cloud.checkScope(owner);r=readAutomation(rows)}
   if(!r)throw Error('尚未收到本機回報');render(r)
- }catch(e){$('content').replaceChildren();$('stamp').textContent='';$('notice').textContent=e.message+' ';if(!local)link($('notice'),'前往登入','./?view=todos')}
+ }catch(e){receive(null);$('content').replaceChildren();$('stamp').textContent='';$('notice').textContent=e.message+' ';if(!local)link($('notice'),'前往登入','./?view=todos')}
  finally{$('refresh').disabled=false}
 }
 $('cancel').onclick=()=>$('review').close();$('refresh').onclick=load;
-window.addEventListener('storage',e=>{if(cloud&&e.key===cloud.storageKey){$('content').replaceChildren();load()}});
+window.addEventListener('storage',e=>{if(cloud&&e.key===cloud.storageKey){receive(null);$('content').replaceChildren();load()}});
 window.addEventListener('pageshow',e=>{if(e.persisted)load()});
 setInterval(()=>{if(!document.hidden&&!$('review').open&&!document.querySelector('details[open]')&&!$('refresh').disabled&&!document.activeElement.matches('select'))load()},60000);
 load();
