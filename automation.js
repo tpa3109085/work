@@ -14,7 +14,14 @@ export function automationIsOld(report,now=Date.now()){
  return now-new Date(report?.reported_at).getTime()>Math.max(HEARTBEAT_STALE_MIN_MS,(cadence*1000)+HEARTBEAT_STALE_GRACE_MS);
 }
 export function readAutomation(states){
- try{const row=states.find(x=>x.todo_key===AUTOMATION_KEY);const report=JSON.parse(row?.assignment_status||'null');return report?.version===AUTOMATION_VERSION&&Array.isArray(report.items)?report:null;}catch{return null;}
+ try{const row=states.find(x=>x.todo_key===AUTOMATION_KEY);const report=JSON.parse(row?.assignment_status||'null');if(report?.version!==AUTOMATION_VERSION||!Array.isArray(report.items))return null;
+ for(const x of report.items){
+  const counts=/已分析 (\d+)\/(\d+) 封；待分析 0 封；分析失敗 0 封；(\d+) 封/.exec(x.note||'');
+  if(x.name?.startsWith('郵件')&&x.status==='partial'&&x.note?.startsWith('郵件已同步，分析未全部完成；')&&counts&&counts[1]===counts[2]&&Number(counts[1])>0){
+   x.status=Number(counts[3])?'review':'success';x.note=x.note.replace('郵件已同步，分析未全部完成；','上次部分失敗，已補正。')
+  }
+ }
+ return report;}catch{return null;}
 }
 export function renderAutomation(report,panel,{onRetryGroup}={}){
  if(!panel)return;
