@@ -1,0 +1,56 @@
+.todos-page main{max-width:1040px;margin:auto;padding:16px 16px 90px}
+.todos-page main:has(#workspace:not([hidden]))>header,.todos-page #workspace .dashboard>h2,.todos-page .dashboard>.eyebrow,.todos-page .deadline-tracking,.todos-page #urgencySortNote,.todos-page #taskListTitle,.todos-page #stats small,.todos-page #rows .deadline-status,.todos-page #rows .deadline-cell>button,.todos-page #rows .urgency-badge,.todos-page .table-wrap thead,.todos-page [hidden]{display:none!important}
+.quick-head,.quick-search,.quick-tabs,.date-presets{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.quick-head h1{margin:0 auto 0 4px;font-size:24px;color:#14364a}
+.quick-head>a{color:#09695d;font-weight:600}
+.quick-head button,.quick-search button,.quick-tabs button,.date-presets button,.task-body button{border-radius:11px;background:#e7f1f2;color:#134554;padding:9px 13px;min-height:40px;border:0;cursor:pointer}
+.quick-head #manualAdd,.quick-tabs button[aria-pressed=true]{background:#096961;color:white}
+.sync-dot{font-size:13px;color:#835513}.sync-dot:before{content:'● ';color:#da9500}.sync-dot[data-state=ok]:before{color:#148457}.sync-dot[data-state=offline]:before{color:#cb3c24}
+.todos-page #stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.todos-page #stats .stat{display:flex;align-items:center;justify-content:space-between;min-height:0;padding:14px;gap:4px}
+.todos-page #stats .stat strong{font-size:26px;margin:0}
+.quick-search input{flex:1;min-width:120px;width:auto}
+.quick-tabs{margin:12px 0}.quick-tabs button{font-size:14px;padding:7px 12px}
+.todos-page .table-wrap,.todos-page .table-wrap table,.todos-page #rows{display:block!important;width:100%!important;min-width:0!important;overflow:visible}
+.todos-page #rows tr{display:grid!important;grid-template-columns:38px 90px minmax(0,1fr) 105px 172px;align-items:start;gap:8px;padding:16px 10px;margin:10px 0;background:white;border:1px solid #dbe6eb;border-radius:14px;box-shadow:0 3px 8px #13345206}
+.todos-page #rows tr td{display:block!important;grid-area:auto!important;padding:4px!important;min-width:0;width:auto;border:0!important;background:transparent!important;overflow-wrap:anywhere}
+.todos-page #rows td:before{display:none!important}
+.todos-page #rows .priority{font-size:13px;font-weight:700}
+#rows .P1{color:#b91c1c}#rows .P2{color:#ad5000}#rows .P3{color:#155ca2}#rows .P4{color:#516173}
+#rows .task-link{display:block;width:100%;text-align:left;font-size:16px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+.source-label{color:#526a76;font-size:13px}
+.task-options{display:inline-block;margin-left:10px;vertical-align:middle}
+.task-options[open]{display:block;margin:0}
+.task-options>summary{cursor:pointer;list-style:none;font-size:20px;padding:0 12px;background:#eef4f5;border-radius:9px;width:fit-content}
+.task-body{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;min-width:0}
+.task-body>*{max-width:100%;min-width:0}.task-body .assignment,.task-body .original,.task-body .task-note{width:100%}
+.todos-page #rows tr:has(.task-options[open]) td.task{grid-column:3/-1!important}
+.deadline-date{cursor:pointer;white-space:normal!important}
+#toasts{position:fixed;z-index:90;bottom:86px;left:50%;transform:translateX(-50%);max-width:90vw}
+.quick-toast{background:#14384a;color:white;padding:12px 18px;border-radius:14px;margin:4px;width:max-content;max-width:90vw}
+.quick-toast button{margin-left:14px;color:#14384a;background:white}
+#manualForm label{display:grid;gap:5px;min-width:0}#manualForm input,#manualForm select,#manualForm textarea{box-sizing:border-box;min-width:0;width:100%;padding:10px;font:inherit;border:1px solid #abc1cc;border-radius:9px}
+#manualDialog{max-height:90dvh;overflow:auto}
+#imagesPanel,#toolsPanel,.quick-push{background:white;border-radius:12px;margin:12px 0;padding:14px}
+@media(max-width:760px){
+.todos-page main{padding:10px 9px 90px}.quick-head h1{font-size:19px}.quick-head{gap:5px}.quick-head button,.quick-search button,.quick-tabs button{padding:7px 9px;font-size:14px}
+.quick-head #manualAdd{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));right:18px;z-index:40;box-shadow:0 5px 18px #163f5344;padding:13px 18px;border-radius:24px}
+.todos-page #stats .stat{flex-direction:column;padding:10px 3px;font-size:14px}
+.todos-page #workspace .task-list-panel{padding:10px}
+.todos-page #rows tr{grid-template-columns:32px minmax(0,1fr) minmax(0,1.4fr);gap:3px;padding:11px 6px}
+.todos-page #rows tr td:first-child{grid-area:1/1/3/2!important}
+.todos-page #rows tr td.priority{grid-area:1/2/2/3!important}
+.todos-page #rows tr td.owner{grid-area:1/3/2/4!important;text-align:right;font-size:14px}
+.todos-page #rows tr td.task,.todos-page #rows tr:has(.task-options[open]) td.task{grid-area:2/2/3/4!important}
+.todos-page #rows tr td.deadline-cell{grid-area:3/2/4/4!important}
+.quick-tabs{gap:4px}.quick-search input{flex-basis:100%}
+}
+.alert-info{padding:8px 0;color:#486074;font-size:14px}.alert-info summary{cursor:pointer}.alert-info.has-errors{color:#ae4115}
+.todos-page #updated,.todos-page #filterSummary{display:none}
+.todos-page .list-status{margin:0}.todos-page #resultCount{margin:4px 0}
+.todos-page .quick-head #manualAdd{min-height:44px}
+.todos-page #rows .deadline-date.overdue{background:#ffebeb;color:#a92421}
+.todos-page #rows .priority.P1{color:#b42222}.todos-page #rows .priority.P2{color:#a34c00}
+.todos-page #rows .priority.P3{color:#165ca4}.todos-page #rows .priority.P4{color:#586776}
+.todos-page #rows .priority.待確認{color:#7433a5}
+.quick-head button:focus-visible,.deadline-date:focus-visible{outline:3px solid #478aae}
