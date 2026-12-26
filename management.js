@@ -71,7 +71,21 @@ $('officeToggle').onclick=async()=>{
  }catch(e){btn.textContent='辦公室載入失敗，點此重試';console.error(e)}
  finally{btn.disabled=false}
 }
-function mailChecks(parent){
+function mailChecks(parent,counts){
+ if(Array.isArray(counts)&&counts.length===9&&counts.every(Number.isSafeInteger)){
+  const [total,analyzed,failed,...groups]=counts
+  const pendingAnalysis=groups.pop()
+  const pending=groups.reduce((a,b)=>a+b,0)
+  const box=add(parent,'div','','sp')
+  add(box,'b','已分析 '+analyzed+' / '+total+' 封 · 待核對 '+pending+' 封')
+  if(pendingAnalysis)add(box,'p','內容已更新 · '+pendingAnalysis+' 封等候或正在重新分析','dim')
+  if(failed)add(box,'p','分析失敗 '+failed+' 封','dim')
+  const reasons=['文字辨識','表格與數字','姓名與小字','連結','附件讀取']
+  const list=add(box,'div')
+  list.style.cssText='display:flex;flex-wrap:wrap;gap:6px;margin:8px 0'
+  groups.forEach((count,i)=>{if(count)add(list,'span',reasons[i]+' '+count+' 封','pill warn')})
+  if(!pending)return
+ }
  if(!local){add(parent,'p','請至本機管理中心查看核對清單，逐封比對原信與附件。','dim');return}
  const box=add(parent,'details','','sp')
  const summary=add(box,'summary','查看郵件核對清單')
@@ -124,12 +138,14 @@ function render(r){
   const row=add(target,'div','','row'),info=add(row,'div','','grow');add(info,'b',x.name);add(info,'small','　'+fmt(x.at));if(x.name.startsWith('郵件')&&x.status==='review'){
    add(row,'span','同步完成','pill')
    add(row,'span','內容待核對','pill warn')
+  }else if(x.name.startsWith('郵件')&&x.status==='partial'&&c.mr?.[8]&&!c.mr[2]){
+   add(row,'span','重新分析待完成','pill warn')
   }else badge(row,x.status);
-  if(x.note)add(target,'p',x.note,'dim');
-  if(x.name.startsWith('郵件')&&(x.status==='review'||/[1-9]\d* 封原信/.test(x.note||'')))mailChecks(target)
+  if(x.note&&!(x.name.startsWith('郵件')&&['review','partial'].includes(x.status)&&c.mr?.length===9&&(c.mr[8]||x.status==='review')))add(target,'p',x.note,'dim');
+  if(x.name.startsWith('郵件')&&(x.status==='review'||c.mr?.slice(3).some(Boolean)||/[1-9]\d* 封原信/.test(x.note||'')))mailChecks(target,c.mr)
   if(x.last_failure_message)add(target,'small','最近異常 · '+x.last_failure_message);
   if(x.retry_groups?.length)link(target,'開啟群組重試','./?view=todos#automationPanel');
-  if(local&&x.name.startsWith('郵件')&&['partial','failed'].includes(x.status))button(target,'重試未完成郵件分析',()=>confirm('重新分析失敗及待分析郵件？')&&run({op:'mail'}))
+  if(local&&x.name.startsWith('郵件')&&['partial','failed'].includes(x.status)&&!(x.status==='partial'&&c.mr?.[8]&&!c.mr[2]))button(target,'重試未完成郵件分析',()=>confirm('重新分析失敗及待分析郵件？')&&run({op:'mail'}))
  }
  if(normal.length)jobs.append(folded)
  link(jobs,'前往看板查看或重讀來源','./?view=duty');
