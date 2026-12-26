@@ -21,11 +21,11 @@
 <h2 id="manualTitle">新增管制事項</h2>
 <label>事項內容<textarea required name="task" maxlength="500" rows="3" style="width:100%"></textarea></label>
 <label>承辦人<input name="owner" maxlength="80" placeholder="待確認"></label>
-<label>優先順序<select name="priority"><option value="P1">P1 緊急</option><option value="P2">P2 重要</option><option value="P3" selected>P3 一般</option><option value="P4">P4 低優先</option></select></label>
-<small>手動事項會同步至已連線的電腦與手機。</small>
-<details id="manualOptions"><summary>更多選項 · 優先順序與提醒</summary>
 <label>截止時間（臺北）<input type="datetime-local" name="due" required style="max-width:100%"></label>
-<div role="alert" id="manualError" class="error"></div></details>
+<details id="manualOptions"><summary>更多選項 · 優先順序與提醒</summary>
+<label>優先順序<select name="priority"><option value="P1">P1 緊急</option><option value="P2">P2 重要</option><option value="P3" selected>P3 一般</option><option value="P4">P4 低優先</option></select></label>
+<small>手動事項會同步至已連線的電腦與手機。</small></details>
+<div role="alert" id="manualError" class="error"></div>
 <div class="actions"><button type="button" id="manualCancel" class="secondary">取消</button><button id="manualSave">新增</button></div>
 </form></dialog><section class="dashboard"><p class="eyebrow">管制事項總覽 · 點選卡片查看事項</p><h2>管制事項儀表板</h2><div id="stats" class="stats"></div>
 <p class="muted due-guide">明日與 7 日內到期僅計未完成且尚未逾期的事項。7 日內包含今天至第 7 天。</p></section>

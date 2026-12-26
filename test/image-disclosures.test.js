@@ -59,7 +59,7 @@ test('bulk controls and smart search markup are present',()=>{
  assert.match(html,/id="bulkActions"/);
  assert.match(html,/id="bulkComplete"/);
  assert.match(html,/id="selectAll"/);
- assert.match(html,/智慧搜尋：例如 LINE 報告/);
+ assert.match(html,/搜尋事項、承辦人或來源/);
  assert.doesNotMatch(html,/標籤可用 #緊急/);
 });
 test('cached standalone and duplicate galleries become one collapsed download flow inside automation',()=>{
