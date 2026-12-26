@@ -71,7 +71,16 @@ $('officeToggle').onclick=async()=>{
  }catch(e){btn.textContent='辦公室載入失敗，點此重試';console.error(e)}
  finally{btn.disabled=false}
 }
-function mailChecks(parent,counts){
+function mailChecks(parent,counts,note){
+ // Older control centres report coverage in the note until their next startup.
+ if(!counts){
+  const old=/已分析 (\d+)\/(\d+) 封；待分析 (\d+) 封；分析失敗 (\d+) 封；(\d+) 封/.exec(note||'')
+  if(old){
+   add(parent,'b','已分析 '+old[1]+' / '+old[2]+' 封 · 待核對 '+old[5]+' 封')
+   if(+old[3])add(parent,'p',old[3]+' 封待分析','dim')
+   if(+old[4])add(parent,'p','分析失敗 '+old[4]+' 封','dim')
+  }
+ }
  if(Array.isArray(counts)&&counts.length===9&&counts.every(Number.isSafeInteger)){
   const [total,analyzed,failed,...groups]=counts
   const pendingAnalysis=groups.pop()
@@ -141,8 +150,9 @@ function render(r){
   }else if(x.name.startsWith('郵件')&&x.status==='partial'&&c.mr?.[8]&&!c.mr[2]){
    add(row,'span','重新分析待完成','pill warn')
   }else badge(row,x.status);
-  if(x.note&&!(x.name.startsWith('郵件')&&['review','partial'].includes(x.status)&&c.mr?.length===9&&(c.mr[8]||x.status==='review')))add(target,'p',x.note,'dim');
-  if(x.name.startsWith('郵件')&&(x.status==='review'||c.mr?.slice(3).some(Boolean)||/[1-9]\d* 封原信/.test(x.note||'')))mailChecks(target,c.mr)
+  const legacyMail=!c.mr&&x.name.startsWith('郵件')&&['partial','review'].includes(x.status)&&/已分析 \d+\/\d+ 封；待分析 \d+ 封；分析失敗 \d+ 封；[1-9]\d* 封原信/.test(x.note||'')
+  if(x.note&&!legacyMail&&!(x.name.startsWith('郵件')&&['review','partial'].includes(x.status)&&c.mr?.length===9&&(c.mr[8]||x.status==='review')))add(target,'p',x.note,'dim');
+  if(x.name.startsWith('郵件')&&(x.status==='review'||c.mr?.slice(3).some(Boolean)||/[1-9]\d* 封原信/.test(x.note||'')))mailChecks(target,c.mr,x.note)
   if(x.last_failure_message)add(target,'small','最近異常 · '+x.last_failure_message);
   if(x.retry_groups?.length)link(target,'開啟群組重試','./?view=todos#automationPanel');
   if(local&&x.name.startsWith('郵件')&&['partial','failed'].includes(x.status)&&!(x.status==='partial'&&c.mr?.[8]&&!c.mr[2]))button(target,'重試未完成郵件分析',()=>confirm('重新分析失敗及待分析郵件？')&&run({op:'mail'}))
