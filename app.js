@@ -1,8 +1,8 @@
-import {updateAlerts} from './control-alerts.js?v=20261223-check1';
+import {updateAlerts} from './control-alerts.js?v=restore3';
 let lastAutomation=null;
 import {effective} from './policy.js?v=20261215-cloudpolicy3';
 import {calendarEventUrl} from './calendar.js?v=20261208-code-review1';
-import {LocalCloud} from './local.js?v=simple1';
+import {LocalCloud} from './local.js?v=20261208-code-review1';
 import {GroupSettings,readRegistry,bindGroupSettingsLink} from './groups.js?v=20261222-retry4';
 import {RemoteControl} from './remote.js?v=20261222-retry4';
 import {matchesSource,renderSourceOptions} from './sources.js?v=manualSync1';
@@ -15,13 +15,13 @@ import {selectDashboardView} from './dashboard.js?v=20261208-code-review1';
 import {AssignmentDrafts,sortTasks,resetFilters,matchesSmartSearch} from './workspace.js?v=20261208-code-review1';
 import {paintUrgency,renderUrgencySummary} from './urgency.js?v=20261208-code-review1';
 import config from './config.js?v=20261208-code-review1';
-import {Cloud} from './api.js?v=simple1';
+import {Cloud} from './api.js?v=manualSync1';
 import {deadline,mergeRows,validDate,validTime} from './core.js?v=20261208-code-review1';
 import {applyCrossMatches,updateLinkedKeys} from './cross-match.js?v=steps1';
 const REMOTE_POLL_MS=5000;
 const URGENCY_REFRESH_MS=60000;
 const DATA_REFRESH_MS=120000;
-const APP_BUILD='simple1';
+const APP_BUILD='20261223-check1';
 const $=id=>document.getElementById(id);
 bindGroupSettingsLink($('groupSettingsLink'),$('groupSettingsPanel'));
 prepareImagePanel();
@@ -41,7 +41,7 @@ const selectedKeys=new Set();
 let bulkMode=false;
 const drafts=new AssignmentDrafts();
 try{cloud=['127.0.0.1','localhost'].includes(location.hostname)?new LocalCloud():new Cloud(config);}catch{$('setup').hidden=false;$('loginButton').disabled=true;}
-if(cloud){remote=new RemoteControl(cloud,$('remoteControl'));groupControls=new GroupSettings(cloud,$('groupSettingsPanel'),registry=>{removedSources=registry.removed||[];renderSourceOptions($('source'),all,removedSources);if(!document.activeElement?.matches('textarea,input')&&!document.querySelector('.task-options[open]'))render();},remote);remote.onRegistry=registry=>groupControls.update(registry);setInterval(()=>{if(!document.hidden)remote.refresh();},REMOTE_POLL_MS);if(cloud.local){$('localShortcut').hidden=true;$('loginPanel').hidden=true;$('workspace').hidden=false;}}
+if(cloud){remote=new RemoteControl(cloud,$('remoteControl'));groupControls=new GroupSettings(cloud,$('groupSettingsPanel'),registry=>{removedSources=registry.removed||[];renderSourceOptions($('source'),all,removedSources);if(!document.activeElement?.matches('textarea,input'))render();},remote);remote.onRegistry=registry=>groupControls.update(registry);setInterval(()=>{if(!document.hidden)remote.refresh();},REMOTE_POLL_MS);if(cloud.local){$('localShortcut').hidden=true;$('loginPanel').hidden=true;$('workspace').hidden=false;}}
 function showLogin(){all=[];galleryRows=[];galleryLoaded=false;galleryOwner=null;renderImages([], $('imagesPanel'));$('rows').replaceChildren();$('workspace').hidden=true;$('loginPanel').hidden=false;}
 function node(tag,text,className){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(className)e.className=className;return e;}
 function original(row){
@@ -87,7 +87,7 @@ function assignment(row){
 }
 function syncBulkActions(rows=[]) {
  const selectedVisible=rows.filter(row=>selectedKeys.has(row.todo_key)).length;
- $('bulkActions').hidden=!bulkMode;
+ $('bulkActions').hidden=selectedKeys.size===0;
  $('bulkCount').textContent=`已選 ${selectedKeys.size} 項`;
  $('bulkComplete').disabled=selectedKeys.size===0;
  const selectAll=$('selectAll');
@@ -134,25 +134,15 @@ function historyView(data){
  }
  $('historyPanel').ontoggle=draw;$('historyQuery').oninput=draw;$('historyState').onchange=draw;draw();
 }
-let preferences={},filterScope;
 function render(){
  const now=new Date();for(const row of all){row.deadline=deadline(row,row.state,now);if(!row.linked_todo_keys)effective(row,now);}
  const pending=all.filter(x=>!x.completed),count=s=>pending.filter(x=>x.deadline.status===s).length;
- $('stats').replaceChildren(...[['逾期',count('已逾期'),'overdue',''],['今天',count('今天到期'),'today',''],['未完成',pending.length,'pending','']].map(([label,value,view,hint])=>{const card=node('button',undefined,'stat stat-'+view);card.type='button';card.dataset.view=view;card.setAttribute('aria-pressed','false');card.append(node('span',label),node('strong',String(value)),node('small',hint+' ↗'));card.addEventListener('click',()=>selectDashboard(view));return card;}));
+ $('stats').replaceChildren(...[['今日待辦',count('今天到期'),'today','今日截止 · 優先處理'],['逾期未完成',count('已逾期'),'overdue','已超過期限 · 立即追蹤'],['未完成',pending.length,'pending','所有待處理事項'],['已完成',all.length-pending.length,'done','查看完成紀錄'],['待辦總數',all.length,'all','查看全部事項']].map(([label,value,view,hint])=>{const card=node('button',undefined,'stat stat-'+view);card.type='button';card.dataset.view=view;card.setAttribute('aria-pressed','false');card.append(node('span',label),node('strong',String(value)),node('small',hint+' ↗'));card.addEventListener('click',()=>selectDashboard(view));return card;}));
  $('deadlineTracking').replaceChildren(...[['7 日內到期','next7'],['明日到期','tomorrow']].map(([label,view])=>{const card=node('button',undefined,'stat stat-'+view);card.type='button';card.dataset.view=view;card.append(node('span',label),node('strong',String(all.filter(x=>inDueWindow(x,view)).length)),node('small','點選查看相關事項 ↗'));card.addEventListener('click',()=>selectDashboard(view));return card;}));
  renderUrgencySummary($('reminders'),all,selectDashboard,now);
  updateAlerts($('reminders'),all,lastAutomation,cloud?.local,now);
  const query=$('search').value.toLowerCase().trim();
  const rows=sortTasks(all.filter(x=>matchesPolicy(x)&&matchesSource(x,$('source').value)&&(!$('priority').value||x.priority===$('priority').value)&&matchesDueFilter(x,$('status').value)&&(!$('completion').value||(x.completed?$('completion').value==='done':$('completion').value==='pending'))&&matchesSmartSearch(x,query)),$('sort').value,now);
- rememberView();
- const group=x=>x.completed?5:x.deadline.status==='已逾期'?0:x.deadline.status==='今天到期'?1:x.deadline.day?2:3;
- rows.sort((a,b)=>Number(!!preferences[b.todo_key]?.pin)-Number(!!preferences[a.todo_key]?.pin)||($('sort').value==='urgency'?group(a)-group(b):0));
- const quickStatus={today:'今天到期',tomorrow:'明日到期',next7:'7日內到期'};
- for(const button of document.querySelectorAll('.quick-tabs button')){
-  const view=button.dataset.view;
-  const selected=$('status').value===(quickStatus[view]||'')&&$('completion').value===(view==='done'?'done':view==='all'?'':'pending');
-  button.setAttribute('aria-pressed',String(selected));
- }
  $('urgencySortNote').hidden=$('sort').value!=='urgency';
  $('filterSummary').textContent=[
   $('completion').selectedOptions[0]?.textContent,
@@ -181,13 +171,10 @@ function render(){
      return;
     }
     check.disabled=true;
-    try{await updateLinkedKeys(x,key=>cloud.complete(key,check.checked));
-     if(check.checked)flash('已完成 '+x.task.slice(0,18),()=>updateLinkedKeys(x,key=>cloud.complete(key,false)));
-     source.open=false;
-     await load();}catch(e){check.checked=x.completed;$('error').textContent=e.message;}finally{check.disabled=false;}
+    try{await updateLinkedKeys(x,key=>cloud.complete(key,check.checked));await load();}catch(e){check.checked=x.completed;$('error').textContent=e.message;}finally{check.disabled=false;}
    });
    const completed=node('td');completed.append(check);const priority=node('td',x.priority,'priority '+x.priority);
-  const task=node('td',undefined,'task');const source=original(x);const title=node('button',x.task,'task-title task-link');title.type='button';title.setAttribute('aria-expanded','false');
+  const task=node('td',undefined,'task');const source=original(x);const title=node('button',x.task,'task-title task-link');title.type='button';title.setAttribute('aria-expanded','false');title.addEventListener('click',()=>{source.open=!source.open;title.setAttribute('aria-expanded',String(source.open));});source.addEventListener('toggle',()=>title.setAttribute('aria-expanded',String(source.open)));
   const noteDiv=node('div',x.sources?.length>1?`郵件 + LINE · ${x.sources.map(source=>source.subject).filter(Boolean).join('／')}`:`${x.source_type} · ${x.subject||''}`,'task-note');
   if(x.source_type==='手動'){
    const edit=node('button','修改事項','secondary');
@@ -242,9 +229,7 @@ function render(){
    try{if(!x.original_text)x.original_text=await cloud.original(x.todo_key);const url=calendarEventUrl(x);if(draft)draft.location.replace(url);else{$('error').textContent='原文已讀取，請允許彈出視窗後再按一次「加入 Google 日曆」。';}}
    catch(error){if(draft)draft.close();$('error').textContent='原文讀取失敗，尚未開啟日曆行程：'+error.message;}
    finally{calendar.disabled=false;calendar.textContent='加入 Google 日曆';}
-  });taskOptions(x,task,title,source,noteDiv,calendar,assignment(x),due,edit);
-  priority.textContent=({P1:'P1 緊急',P2:'P2 重要',P3:'P3 一般',P4:'P4 低優先'})[x.priority]||x.priority;
-  row.append(completed,priority,task,owner,due);paintUrgency(row,x,now);return row;
+  });due.append(calendar);row.append(completed,priority,task,owner,assignment(x),due);paintUrgency(row,x,now);return row;
  }));
  syncBulkActions(rows);
 }
@@ -252,7 +237,7 @@ function selectDashboard(view){$('policyFilter').value='';selectDashboardView(vi
 function refreshUrgentDeadlines(){
  if(document.hidden||!cloud?.session())return;
  const now=new Date();for(const row of all){row.deadline=deadline(row,row.state,now);if(!row.linked_todo_keys)effective(row,now);}
- const interacting=editing||drafts.size||document.querySelector('.task-options[open]')||document.querySelector('.original[open]')||document.activeElement?.matches('input,textarea,select,button');
+ const interacting=editing||drafts.size||document.querySelector('.original[open]')||document.activeElement?.matches('input,textarea,select,button');
  if(!interacting){render();return;}
  // Update only indicators while someone is editing or reading; do not replace or move their row.
  const lookup=new Map(all.map(row=>[row.todo_key,row]));
@@ -263,7 +248,7 @@ function refreshUrgentDeadlines(){
 setInterval(refreshUrgentDeadlines,URGENCY_REFRESH_MS);
 async function load({reconcile=false}={}){
  if(document.hidden||editing||document.querySelector('.original[open]')||document.activeElement?.matches('.assignment-editor'))return;
- try{const data=await cloud.data({reconcile});all=applyCrossMatches(mergeRows(data.todos,data.states).map(x=>effective(x)));showPolicy(data);historyView(data);drafts.setScope(cloud.local?cloud.url:cloud.session()?.user?.id);drafts.reconcile(all);if(cloud.local)groupControls.update(data.registry||readRegistry(data.todos));else await remote?.refresh();renderSourceOptions($('source'),all,removedSources);restoreView(data);if(cloud.local)renderImages(readImages(data.todos),$('imagesPanel'),{link:linkLocalImage});else{syncGalleryScope();renderGallery();if($('imagesPanel').open)await loadGallery();} lastAutomation=readAutomation(data.states);renderAutomation(lastAutomation,$('automationPanel'),{onRetryGroup:async group=>{const tools=$('toolsPanel');if(tools)tools.open=true;const panel=$('remoteControl');if(panel)panel.open=true;remote.input.value=group;remote.form.scrollIntoView({behavior:'smooth',block:'center'});await remote.submit();}});$('loginPanel').hidden=true;$('workspace').hidden=false;$('error').textContent='';$('updated').textContent='資料讀取時間：'+new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})+' · 台北時間';render();}
+ try{const data=await cloud.data({reconcile});all=applyCrossMatches(mergeRows(data.todos,data.states).map(x=>effective(x)));showPolicy(data);historyView(data);drafts.setScope(cloud.local?cloud.url:cloud.session()?.user?.id);drafts.reconcile(all);if(cloud.local)groupControls.update(data.registry||readRegistry(data.todos));else await remote?.refresh();renderSourceOptions($('source'),all,removedSources);if(cloud.local)renderImages(readImages(data.todos),$('imagesPanel'),{link:linkLocalImage});else{syncGalleryScope();renderGallery();if($('imagesPanel').open)await loadGallery();} lastAutomation=readAutomation(data.states);renderAutomation(lastAutomation,$('automationPanel'),{onRetryGroup:async group=>{const tools=$('toolsPanel');if(tools)tools.open=true;const panel=$('remoteControl');if(panel)panel.open=true;remote.input.value=group;remote.form.scrollIntoView({behavior:'smooth',block:'center'});await remote.submit();}});$('loginPanel').hidden=true;$('workspace').hidden=false;$('error').textContent='';$('updated').textContent='資料讀取時間：'+new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})+' · 台北時間';render();}
  catch(e){if(!cloud.session())showLogin();$('loginError').textContent=$('error').textContent=e.message;}
 }
 function syncGalleryScope(){const owner=cloud.session()?.user?.id||'session';if(owner!==galleryOwner){galleryOwner=owner;galleryRows=[];galleryLoaded=false;}}
@@ -306,7 +291,7 @@ $('selectAll').addEventListener('change',()=>{
  const checked=$('selectAll').checked;
  const visibleRows=sortTasks(all.filter(x=>{
   const query=$('search').value.trim();
-  return !x.sources?.length&&matchesPolicy(x)&&matchesSource(x,$('source').value)&&(!$('priority').value||x.priority===$('priority').value)&&matchesDueFilter(x,$('status').value)&&(!$('completion').value||(x.completed?$('completion').value==='done':$('completion').value==='pending'))&&matchesSmartSearch(x,query);
+  return matchesSource(x,$('source').value)&&(!$('priority').value||x.priority===$('priority').value)&&matchesDueFilter(x,$('status').value)&&(!$('completion').value||(x.completed?$('completion').value==='done':$('completion').value==='pending'))&&matchesSmartSearch(x,query);
  }),$('sort').value,new Date());
  for(const row of visibleRows){if(checked)selectedKeys.add(row.todo_key);else selectedKeys.delete(row.todo_key);}
  render();
@@ -341,7 +326,7 @@ $('bulkComplete').addEventListener('click',async()=>{
 for(const id of ['source','priority','status','completion','sort'])$(id).addEventListener('change',render);$('search').addEventListener('input',render);
 $('saveDeadline').addEventListener('click',()=>saveDeadline('manual'));$('resetDeadline').addEventListener('click',()=>saveDeadline('analysis'));$('clearDeadline').addEventListener('click',()=>saveDeadline('manual',true));
 $('cancelDeadline').addEventListener('click',()=>{if(!busy){editing=null;$('deadlineDialog').close();load();}});$('deadlineDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();else editing=null;});
-if(cloud?.session()){load();if(!document.hidden)remote?.refresh();}setInterval(()=>{if(!document.hidden&&cloud?.session()&&!editing&&!document.querySelector('.task-options[open]'))load();},DATA_REFRESH_MS);
+if(cloud?.session()){load();if(!document.hidden)remote?.refresh();}setInterval(()=>{if(!document.hidden&&cloud?.session()&&!editing)load();},DATA_REFRESH_MS);
 async function resumeHomeScreen(){
  refreshUrgentDeadlines();
  if(document.hidden||editing||drafts.size||document.activeElement?.matches('input,textarea'))return;
@@ -364,15 +349,10 @@ window.addEventListener('beforeunload',event=>{if(drafts.size){event.preventDefa
 
 let manualRow,manualKey;
 const manualForm=$('manualForm');
-manualForm.elements.due.oninput=()=>{
- $('advance').disabled=!manualForm.elements.due.value;
-};
 function openManual(row){
  manualRow=row;
  manualKey=row?.todo_key||Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
  manualForm.reset();
- $('advance').parentElement.hidden=!!row;
- $('advance').disabled=true;
  $('manualTitle').textContent=row?'修改管制事項':'新增管制事項';
  $('manualSave').textContent=row?'儲存':'新增';
  manualForm.elements.due.disabled=!!row;
@@ -384,7 +364,6 @@ function openManual(row){
  }
  $('manualError').textContent='';
  $('manualDialog').showModal();
- manualForm.elements.task.focus();
 }
 $('manualAdd').hidden=false;
 $('manualAdd').onclick=()=>openManual(null);
@@ -408,19 +387,15 @@ manualForm.onsubmit=async event=>{
    }else{
     const [day,clock]=data.due.split('T');
     await cloud.request(table,{method:'POST',body:{...fields,todo_key:manualKey,source_type:'Email',
-     subject:'MessageControl Manual v1',analysis_date:day||null,analysis_time:clock||null,analysis_note:day?day+' '+clock:'未設定'}});
+     subject:'MessageControl Manual v1',analysis_date:day,analysis_time:clock,analysis_note:day+' '+clock}});
    }
    cloud.listCache=null;
-  }
-  if(!manualRow&&data.due&&Number(data.advance)){
-   try{await setPrefs(manualKey,{advance:Number(data.advance)});}catch{flash('已新增，提前提醒設定失敗，請在詳情重試');}
   }
   $('manualDialog').close();
   document.querySelectorAll('.original[open]').forEach(item=>item.open=false);
   $('resetFilters').click();
   await load({reconcile:true});
-  flash(manualRow?'事項已更新':'已新增管制事項');
-  $('saveNotice').textContent='';
+  $('saveNotice').textContent=manualRow?'事項已更新':'已新增管制事項';
  }catch(error){$('manualError').textContent=error.message;}
  finally{$('manualSave').disabled=false;}
 };
@@ -469,189 +444,3 @@ if(!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' i
   finally{pushButton.disabled=false;}
  };
 }
-const prefIds=['search','source','priority','completion','sort','status','policyFilter'];
-
-function restoreView(data){
- preferences=data.preferences||{};
- const scope='mc-view:'+(cloud.local?'local':cloud.scope());
- if(filterScope===scope)return;
- filterScope=scope;
- try{
-  const saved=JSON.parse(localStorage.getItem(scope)||'{}');
-  for(const id of prefIds){
-   const control=$(id);
-   if(saved[id]!==undefined&&(!control.options||Array.from(control.options).some(o=>o.value===saved[id])))control.value=saved[id];
-  }
- }catch{}
-}
-function rememberView(){
- if(!filterScope)return;
- try{localStorage.setItem(filterScope,JSON.stringify(Object.fromEntries(prefIds.map(id=>[id,$(id).value]))));}catch{}
-}
-async function setPrefs(key,changes){
- const settings={...preferences[key],...changes};
- if(cloud.local)await cloud.get('/api/preferences',{key,settings});
- else{
-  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('prefs:'+key));
-  const id=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
-  await cloud.request('/rest/v1/mc_cloud_todos?on_conflict=owner_id,todo_key',{
-   method:'POST',prefer:'resolution=merge-duplicates,return=minimal',
-   body:{owner_id:cloud.scope(),todo_key:id,task:JSON.stringify(settings),assigned_to:key,
-    subject:'MessageControl Settings v1',source_type:'LINE',synced_at:new Date().toISOString(),
-    analysis_note:'已併入同人10分鐘圖文待辦或依名單排除'}});
-  cloud.listCache=null;
- }
- preferences[key]=settings;
-}
-function flash(text,undo){
- const bar=node('div',text,'quick-toast');
- bar.setAttribute('role','status');
- $('toasts').append(bar);
- if(undo){
-  const button=node('button','復原');
-  button.onclick=async()=>{
-   bar.remove();
-   try{await undo();await load({reconcile:true});}catch(e){flash(e.message);}
-  };
-  bar.append(button);
- }
- setTimeout(()=>bar.remove(),5000);
-}
-function taipeiStamp(at){
- return new Date(+at+8*3600000).toISOString().slice(0,19);
-}
-function taskOptions(x,task,title,source,note,calendar,cell,due,edit){
- const settings=preferences[x.todo_key]||{};
- const panel=node('details',null,'task-options');
- const toggle=node('summary','⋯');
- toggle.setAttribute('aria-label','事項詳情');
- panel.append(toggle);
- const content=node('div',null,'task-body');
- const pin=node('button',settings.pin?'取消置頂':'置頂');
- async function save(changes,message){
-  try{
-   await setPrefs(x.todo_key,changes);
-   render();flash(message);
-  }catch(e){flash(e.message);}
- }
- pin.onclick=()=>save({pin:!settings.pin},settings.pin?'已取消置頂':'已置頂');
- const snooze=node('select');
- snooze.setAttribute('aria-label','稍後提醒');
- snooze.add(new Option('稍後提醒',''));
- for(const m of [10,30,60])snooze.add(new Option(m+' 分鐘後',m));
- snooze.onchange=()=>{
-  if(!snooze.value)return;
-  const when=taipeiStamp(Date.now()+Number(snooze.value)*60000);
-  const deadline=x.deadline.day?x.deadline.day+'T'+(x.deadline.clock?x.deadline.clock+':00':'23:59:59'):'';
-  save({snooze:when,deadline},'提醒時間 '+when.replace('T',' '));
- };
- const advance=$('advance').cloneNode(true);
- advance.removeAttribute('id');advance.removeAttribute('name');
- advance.setAttribute('aria-label','提前提醒');
- advance.value=String(settings.advance||0);
- advance.onchange=()=>save({advance:Number(advance.value),snooze:null},'提醒已更新');
- content.append(note,pin,calendar);
- if(!x.completed){
-  if(x.deadline.day)content.append(advance);
-  content.append(snooze);
-  if(settings.snooze>taipeiStamp(Date.now()))content.append(node('small','下次提醒 '+settings.snooze.replace('T',' ')));
- }
- const assignmentBox=node('section',null,'assignment');
- assignmentBox.append(node('strong','交辦情形'),...cell.childNodes);
- content.append(assignmentBox,source);
- panel.append(content);
- task.append(node('small',(settings.pin?'置頂 · ':'')+x.source_type,'source-label'),panel);
- title.onclick=()=>{panel.open=!panel.open;};
- panel.ontoggle=()=>title.setAttribute('aria-expanded',String(panel.open));
- const date=due.firstElementChild;
- date.tabIndex=0;date.setAttribute('role','button');
- date.onclick=()=>edit.click();
- date.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();edit.click();}};
-}
-function arrange(){
- const workspace=$('workspace');
- const alertSummary=$('reminders');
- const alertGroup=document.createElement('details');
- alertGroup.append(node('summary','提醒與更新狀態'));
- alertSummary.before(alertGroup);alertGroup.append(alertSummary);
- const observeAlerts=()=>{
-  const statuses=[...document.querySelectorAll('#automationPanel .automation-badge')];
-  const failed=statuses.filter(b=>/失敗|異常|待核對|待重試/.test(b.textContent)).length;
-  alertGroup.querySelector('summary').textContent=failed?'更新異常 '+failed+' 項 · 查看詳情':'提醒與更新狀態';
-  alertGroup.classList.toggle('has-errors',!!failed);
- };
- new MutationObserver(observeAlerts).observe($('automationPanel'),{subtree:true,childList:true});
- const toast=node('div');if(!$('toasts')){toast.id='toasts';document.body.append(toast);}
- const head=node('div',null,'quick-head');
- const home=node('a','‹ 首頁');home.href='./';
- const bell=node('button','🔔');bell.setAttribute('aria-label','通知設定');
- const manage=node('button','管理');
- const tools=$('toolsPanel');
- const push=node('section',null,'quick-push');push.hidden=true;
- push.append(node('strong','到期提醒'),node('p',cloud?.local?'控制台執行時，未完成事項到期會跳出視窗並播放提示音。':'請允許裝置通知，提示音依系統設定播放。'));
- if($('enablePush'))push.append($('enablePush'),$('pushStatus'));
- bell.onclick=()=>push.hidden=!push.hidden;
- const sync=node('span','連線中','sync-dot');
- const status=$('connectionStatus');
- const update=()=>{
-  const good=status.dataset.status==='connected';
-  sync.textContent=good?'同步正常':navigator.onLine?'同步中':'離線';
-  sync.dataset.state=good?'ok':navigator.onLine?'wait':'offline';
-  sync.title=status.textContent;
- };
- new MutationObserver(update).observe(status,{attributes:true,childList:true,subtree:true});
- window.addEventListener('offline',update);window.addEventListener('online',update);update();
- head.append(home,node('h1','管制事項'),sync,bell,manage,$('manualAdd'));
- workspace.prepend(head,push);
- const body=tools.querySelector('.tools-body');
- const management=workspace.querySelector('a[href*="management.html"]');
- if(management)body.prepend(management.parentElement);
- body.prepend(status,document.querySelector('.platform-nav'),$('localShortcut'));
- manage.onclick=()=>{tools.open=true;tools.scrollIntoView();};
- const gallery=$('imagesPanel');
- gallery.querySelector('summary').textContent='附件管理 · 圖片及辨識結果';
- workspace.append(gallery,tools);
- alertGroup.className='alert-info';
- $('updated').before(alertGroup);
- const mobileLabel=$('manualAdd');
- mobileLabel.textContent='＋ 新增';
- mobileLabel.setAttribute('aria-label','新增管制事項');
- const names=new Set();
- const owners=node('datalist');owners.id='personNames';manualForm.append(owners);
- manualForm.elements.owner.setAttribute('list',owners.id);
- mobileLabel.addEventListener('click',()=>{
-  names.clear();
-  for(const row of all)if(row.assigned_to&&!['—','待確認'].includes(row.assigned_to))names.add(row.assigned_to);
-  owners.replaceChildren(...Array.from(names,name=>new Option(name,name)));
- });
- const toolbar=$('search').closest('.toolbar');
- const bar=node('div',null,'quick-search');
- const filter=node('button','篩選');
- filter.onclick=()=>{toolbar.hidden=!toolbar.hidden;filter.setAttribute('aria-expanded',String(!toolbar.hidden));};
- const tabs=node('div',null,'quick-tabs');
- for(const [text,view] of [['待辦','pending'],['今天','today'],['明天','tomorrow'],['7 日內','next7'],['已完成','done'],['全部','all']]){
-  const b=node('button',text);
-  b.dataset.view=view;b.onclick=()=>selectDashboard(view);tabs.append(b);
- }
- $('search').placeholder='搜尋事項、承辦人或來源';
- bar.append($('search'),filter,$('bulkMode'),$('refresh'));
- toolbar.before(bar,tabs);toolbar.hidden=true;
- $('bulkActions').prepend($('selectAll').closest('label'));
- const shortcuts=node('div',null,'date-presets');
- for(const [text,offset] of [['今天',0],['明天',1],['本週',7],['自訂',-1]]){
-  const b=node('button',text);b.type='button';
-  b.onclick=()=>{
-   const input=manualForm.elements.due;
-   if(offset===-1){input.focus();input.showPicker?.();return;}
-   const today=new Date(taipeiStamp(Date.now()).slice(0,10)+'T00:00Z');
-   today.setUTCDate(today.getUTCDate()+(offset===7?(7-today.getUTCDay())%7:offset));
-   input.value=today.toISOString().slice(0,10)+'T'+(input.value.slice(11)||'17:00');
-   input.dispatchEvent(new Event('input'));
-  };
-  shortcuts.append(b);
- }
- manualForm.elements.due.parentElement.append(shortcuts);
- if(location.hash==='#groupSettingsPanel'){tools.open=true;$('groupSettingsPanel').open=true;}
-}
-arrange();
-if(cloud)$('loginButton').disabled=false;

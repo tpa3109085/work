@@ -99,17 +99,13 @@ export class Cloud{
   // Commit only after every page succeeds: failed requests never advance cursors.
   const boundary=responseTimes.length?new Date(Math.min(...responseTimes)-2000).toISOString():null;
   this.listCache={owner,todos,states,reconciledAt,cursorMode:boundary?'server':'record',todoCursor:boundary||newest(todoChanges,['synced_at'],previous?.todoCursor),stateCursor:boundary||newest(stateChanges,['completed_updated_at','deadline_updated_at','assignment_updated_at'],previous?.stateCursor)};
-  const preferences={};
-  for(const row of todos.values()){
-   if(row.subject==='MessageControl Settings v1')preferences[row.assigned_to]=JSON.parse(row.task);
-  }
   const rows=[...todos.values()].filter(r=>r.analysis_note!==HIDDEN_SOURCE_NOTE).map(row=>
    row.subject==='MessageControl Manual v1'
     ? {...row,source_type:'手動',subject:'自行新增',original_text:row.task}
     : row);
   this.versions=new Map(rows.map(r=>[r.todo_key,r.synced_at]));
   const key='7064a36c54e35977e4e086cc3cd6ffca2339fc5fc585daea2a4a9ae0d7d34ea1',index=todos.get(key);
-  if(!index)return {preferences,todos:rows,states:[...states.values()]};
+  if(!index)return {todos:rows,states:[...states.values()]};
   this.versions.set(key,index.synced_at);
   const policy=JSON.parse(await this.original(key));this.checkScope(owner);
   if(policy.kind!=='mc_policy_v1'||!policy.items)throw Error('工作分類索引格式錯誤');
@@ -118,7 +114,7 @@ export class Cloud{
     const info=policy.items[row.todo_key];
     if(row.source_type==='手動')current.push(row);else if(info)current.push({...row,...info});else history.push(row);
   }
-  return {preferences,todos:current,history,notices:policy.notices||[],states:[...states.values()]};
+  return {todos:current,history,notices:policy.notices||[],states:[...states.values()]};
  }
 
  async board(){
