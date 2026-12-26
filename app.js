@@ -13,7 +13,7 @@ import {readAutomation,renderAutomation} from './automation.js?v=20261223-check1
 import {prepareImagePanel} from './panel-layout.js?v=20261208-code-review1';
 import {selectDashboardView} from './dashboard.js?v=20261208-code-review1';
 import {AssignmentDrafts,sortTasks,resetFilters,matchesSmartSearch} from './workspace.js?v=20261208-code-review1';
-import {paintUrgency,renderUrgencySummary} from './urgency.js?v=20261208-code-review1';
+import {paintUrgency} from './urgency.js?v=20261208-code-review1';
 import config from './config.js?v=20261208-code-review1';
 import {Cloud} from './api.js?v=manualSync1';
 import {deadline,mergeRows,validDate,validTime} from './core.js?v=20261208-code-review1';
@@ -137,9 +137,26 @@ function historyView(data){
 function render(){
  const now=new Date();for(const row of all){row.deadline=deadline(row,row.state,now);if(!row.linked_todo_keys)effective(row,now);}
  const pending=all.filter(x=>!x.completed),count=s=>pending.filter(x=>x.deadline.status===s).length;
- $('stats').replaceChildren(...[['今日待辦',count('今天到期'),'today','今日截止 · 優先處理'],['逾期未完成',count('已逾期'),'overdue','已超過期限 · 立即追蹤'],['未完成',pending.length,'pending','所有待處理事項'],['已完成',all.length-pending.length,'done','查看完成紀錄'],['待辦總數',all.length,'all','查看全部事項']].map(([label,value,view,hint])=>{const card=node('button',undefined,'stat stat-'+view);card.type='button';card.dataset.view=view;card.setAttribute('aria-pressed','false');card.append(node('span',label),node('strong',String(value)),node('small',hint+' ↗'));card.addEventListener('click',()=>selectDashboard(view));return card;}));
- $('deadlineTracking').replaceChildren(...[['7 日內到期','next7'],['明日到期','tomorrow']].map(([label,view])=>{const card=node('button',undefined,'stat stat-'+view);card.type='button';card.dataset.view=view;card.append(node('span',label),node('strong',String(all.filter(x=>inDueWindow(x,view)).length)),node('small','點選查看相關事項 ↗'));card.addEventListener('click',()=>selectDashboard(view));return card;}));
- renderUrgencySummary($('reminders'),all,selectDashboard,now);
+ const dueCount=view=>pending.filter(row=>inDueWindow(row,view,now)).length;
+ const cards=[
+  ['逾期未完成',count('已逾期'),'overdue'],
+  ['今日待辦',count('今天到期'),'today'],
+  ['明日到期',dueCount('tomorrow'),'tomorrow'],
+  ['7 日內到期',dueCount('next7'),'next7'],
+  ['未完成',pending.length,'pending'],
+  ['已完成',all.length-pending.length,'done'],
+  ['待辦總數',all.length,'all']
+ ];
+ const selected=$('stats').querySelector('[aria-pressed=true]')?.dataset.view;
+ $('stats').replaceChildren(...cards.map(([label,value,view])=>{
+  const card=node('button',undefined,'stat stat-'+view);
+  card.type='button';
+  card.dataset.view=view;
+  card.setAttribute('aria-pressed',String(selected===view));
+  card.append(node('span',label),node('strong',String(value)));
+  card.addEventListener('click',()=>selectDashboard(view));
+  return card;
+ }));
  updateAlerts($('reminders'),all,lastAutomation,cloud?.local,now);
  const query=$('search').value.toLowerCase().trim();
  const rows=sortTasks(all.filter(x=>matchesPolicy(x)&&matchesSource(x,$('source').value)&&(!$('priority').value||x.priority===$('priority').value)&&matchesDueFilter(x,$('status').value)&&(!$('completion').value||(x.completed?$('completion').value==='done':$('completion').value==='pending'))&&matchesSmartSearch(x,query)),$('sort').value,now);
@@ -242,7 +259,6 @@ function refreshUrgentDeadlines(){
  // Update only indicators while someone is editing or reading; do not replace or move their row.
  const lookup=new Map(all.map(row=>[row.todo_key,row]));
  for(const element of $('rows').children){const row=lookup.get(element.dataset.todoKey);if(!row)continue;paintUrgency(element,row,now);element.classList.toggle('overdue-row',!row.completed&&row.deadline.status==='已逾期');element.classList.toggle('today-row',!row.completed&&row.deadline.status==='今天到期');const note=element.querySelector('.deadline-status');if(note)note.textContent=row.deadline.status+' · '+row.deadline.label;const badge=element.querySelector('.deadline-date');if(badge){badge.classList.toggle('overdue',!row.completed&&row.deadline.status==='已逾期');badge.classList.toggle('today',!row.completed&&row.deadline.status==='今天到期');}}
- renderUrgencySummary($('reminders'),all,selectDashboard,now);
  updateAlerts($('reminders'),all,lastAutomation,cloud?.local,now);
 }
 setInterval(refreshUrgentDeadlines,URGENCY_REFRESH_MS);

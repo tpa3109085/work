@@ -4,4 +4,21 @@
 
 .stat-today{background:#fff1f2;border-color:#fecdd3;border-top-color:#e11d48}.stat-today strong,.stat-today>span{color:#be123c}.stat-today:hover:not(:disabled){background:#ffe4e8}.stat-overdue{background:#fff0f0;border-top-color:#991b1b}.stat-overdue strong,.stat-overdue>span{color:#991b1b}
 
-.tracking-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.stat-tomorrow{border-top-color:#f59e0b}.stat-next7{border-top-color:#3b82f6}.deadline-tracking h2{font-size:20px}.tracking-grid .stat{min-height:110px}
+
+.stat-tomorrow{border-top-color:#f59e0b}
+.stat-next7{border-top-color:#3b82f6}
+.dashboard #stats{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin:14px 0 0}
+.dashboard #stats .stat{grid-column:auto;min-width:0;min-height:0;padding:14px 8px;text-align:center}
+.dashboard #stats .stat strong{display:block;font-size:30px;margin:6px 0 0}
+.dashboard .due-guide{font-size:13px;line-height:1.55;margin:12px 0 0}
+@media(max-width:950px){
+ .dashboard #stats{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .dashboard #stats .stat{grid-column:span 2}
+ .dashboard #stats .stat:nth-child(-n+4){grid-column:span 3}
+}
+@media(max-width:520px){
+ .dashboard #stats{gap:8px}
+ .dashboard #stats .stat{padding:10px 2px}
+ .dashboard #stats .stat span{font-size:13px}
+ .dashboard #stats .stat strong{font-size:24px}
+}
