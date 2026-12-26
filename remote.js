@@ -20,8 +20,8 @@ export class RemoteControl{
   if(this.scope!==scope){this.scope=scope;this.host=null;this.lastPoll=0;this.lastFailure=0;this.activeRequest=false;this.progress.textContent='';this.button.disabled=true;}
   const interval=this.lastFailure?IDLE_POLL_MS:this.host?.status==='busy'||this.pending||this.activeRequest?ACTIVE_POLL_MS:IDLE_POLL_MS;
   if(this.polling||!this.cloud.session()||(!force&&Date.now()-(this.lastPoll||0)<interval))return;this.polling=true;this.lastPoll=Date.now();
-  try{const {states,registry,connection}=await this.cloud.control();this.lastFailure=0;this.update(states);this.onRegistry?.(registry);const status=document.getElementById('connectionStatus');if(status){const good=this.cloud.local?connection?.status==='connected'&&Date.now()-new Date(connection.at).getTime()<90000:onlineHost(this.host);status.textContent=good?'Supabase 同步連線正常 · 自動續期與重連已啟用':'Supabase 正在等待本機連線或重新連線；既有資料保留';status.dataset.status=good?'connected':'reconnecting';}}
-  catch(error){this.lastFailure=Date.now();this.connection.textContent='無法確認本機連線：'+traditionalUi(error.message);this.button.disabled=true;const status=document.getElementById('connectionStatus');if(status){status.textContent='連線暫時中斷，保留登入並自動重試';status.dataset.status='reconnecting';}}
+  try{const {states,registry,connection}=await this.cloud.control();this.lastFailure=0;this.update(states);this.onRegistry?.(registry);const status=document.getElementById('connectionStatus');if(status){const good=this.cloud.local?connection?.status==='connected'&&Date.now()-new Date(connection.at).getTime()<90000:onlineHost(this.host);status.textContent=good?'同步正常':'連線中';status.dataset.status=good?'connected':'reconnecting';}}
+  catch(error){this.lastFailure=Date.now();this.connection.textContent='無法確認本機連線：'+traditionalUi(error.message);this.button.disabled=true;const status=document.getElementById('connectionStatus');if(status){status.textContent='重新連線中';status.dataset.status='reconnecting';}}
   finally{this.polling=false;}
  }
  update(states){
