@@ -1,4 +1,4 @@
-import {updateAlerts} from './control-alerts.js?v=restore3';
+import {updateAlerts} from './control-alerts.js?v=bell1';
 let lastAutomation=null;
 import {effective} from './policy.js?v=20261215-cloudpolicy3';
 import {calendarEventUrl} from './calendar.js?v=20261208-code-review1';
@@ -134,7 +134,32 @@ function historyView(data){
  }
  $('historyPanel').ontoggle=draw;$('historyQuery').oninput=draw;$('historyState').onchange=draw;draw();
 }
+function updateNotificationBox(now){
+ const total=updateAlerts($('reminders'),all,lastAutomation,cloud?.local,now);
+ $('bellCount').hidden=!total;
+ $('bellCount').textContent=total>99?'99+':String(total);
+ $('bellEmpty').hidden=!!total;
+ $('bell').setAttribute('aria-label',total?'通知，'+total+' 項到期提醒':'通知');
+}
+$('bell').onclick=()=>{
+ updateNotificationBox(new Date());
+ const alerts=$('workAlerts');
+ if(alerts)alerts.open=true;
+ $('notificationBox').showModal();
+};
+$('filtersToggle').onclick=()=>{
+ const panel=$('moreFilters');
+ panel.hidden=!panel.hidden;
+ $('filtersToggle').setAttribute('aria-expanded',String(!panel.hidden));
+ updateFilterButton();
+};
+function updateFilterButton(){
+ const count=['source','priority','policyFilter','status','completion','sort'].filter(id=>
+  $(id).value!==({completion:'pending',sort:'urgency'}[id]||'')).length;
+ $('filtersToggle').textContent='篩選'+(count?' ('+count+')':'')+($('moreFilters').hidden?' ▾':' ▴');
+}
 function render(){
+ updateFilterButton();
  const now=new Date();for(const row of all){row.deadline=deadline(row,row.state,now);if(!row.linked_todo_keys)effective(row,now);}
  const pending=all.filter(x=>!x.completed),count=s=>pending.filter(x=>x.deadline.status===s).length;
  const dueCount=view=>pending.filter(row=>inDueWindow(row,view,now)).length;
@@ -157,7 +182,7 @@ function render(){
   card.addEventListener('click',()=>selectDashboard(view));
   return card;
  }));
- updateAlerts($('reminders'),all,lastAutomation,cloud?.local,now);
+ updateNotificationBox(now);
  const query=$('search').value.toLowerCase().trim();
  const rows=sortTasks(all.filter(x=>matchesPolicy(x)&&matchesSource(x,$('source').value)&&(!$('priority').value||x.priority===$('priority').value)&&matchesDueFilter(x,$('status').value)&&(!$('completion').value||(x.completed?$('completion').value==='done':$('completion').value==='pending'))&&matchesSmartSearch(x,query)),$('sort').value,now);
  $('urgencySortNote').hidden=$('sort').value!=='urgency';
@@ -261,7 +286,7 @@ function refreshUrgentDeadlines(){
  // Update only indicators while someone is editing or reading; do not replace or move their row.
  const lookup=new Map(all.map(row=>[row.todo_key,row]));
  for(const element of $('rows').children){const row=lookup.get(element.dataset.todoKey);if(!row)continue;paintUrgency(element,row,now);element.classList.toggle('overdue-row',!row.completed&&row.deadline.status==='已逾期');element.classList.toggle('today-row',!row.completed&&row.deadline.status==='今天到期');const note=element.querySelector('.deadline-status');if(note)note.textContent=row.deadline.status+' · '+row.deadline.label;const badge=element.querySelector('.deadline-date');if(badge){badge.classList.toggle('overdue',!row.completed&&row.deadline.status==='已逾期');badge.classList.toggle('today',!row.completed&&row.deadline.status==='今天到期');}}
- updateAlerts($('reminders'),all,lastAutomation,cloud?.local,now);
+ updateNotificationBox(now);
 }
 setInterval(refreshUrgentDeadlines,URGENCY_REFRESH_MS);
 async function load({reconcile=false}={}){

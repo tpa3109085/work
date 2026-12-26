@@ -30,3 +30,24 @@
 #rows .P4 .priority-label,select:has(option[value="P4"]:checked),option[value="P4"]{color:#405366;background-color:#e9eef3}
 #rows .待確認 .priority-label,#priority:has(option:last-child:checked),#priority option:last-child{color:#703695;background-color:#f2e6ff}
 #priority option:first-child{color:#173247;background-color:white}
+
+.todos-page .platform-header{position:relative}
+.todos-page .platform-header>div:first-child{padding-right:54px;min-width:0}
+#bell{position:absolute;right:16px;top:16px;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;background:#fff;border:1px solid #bacfe5;font-size:21px;cursor:pointer}
+body:has(#workspace[hidden]) #bell,#bellCount[hidden],#moreFilters[hidden]{display:none}
+#bellCount{position:absolute;right:-6px;top:-6px;font:700 12px/20px system-ui;min-width:20px;padding:0 3px;border-radius:12px;color:white;background:#be123c}
+#notificationBox{width:min(430px,92vw);box-sizing:border-box;max-height:80dvh;overflow:auto;padding:20px;border:0;border-radius:16px;color:#19374a}
+#notificationBox::backdrop{background:#102d4266}
+#notificationBox form{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#notificationBox h2{margin:0}
+#moreFilters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:10px;padding:12px 0}
+#moreFilters select{width:100%;min-width:0;max-width:none}
+#filtersToggle[aria-expanded=true]{background:#194e7e;color:#fff}
+.todos-page #filterSummary{display:none}
+@media(max-width:600px){
+ .todos-page .toolbar{gap:6px}
+ .todos-page .toolbar button{padding:8px 4px;font-size:14px;white-space:nowrap}
+ #moreFilters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #moreFilters select{font-size:14px;padding:9px 5px}
+ #bell{top:10px;right:10px}
+}
