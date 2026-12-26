@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
-<link rel="stylesheet" href="./automation.css?v=20261208-code-review1"><link rel="manifest" href="./manifest.webmanifest?v=20261208-code-review1"><meta name="theme-color" content="#123d55"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="管制事項"><title>管制事項・鹿野分隊即時看板</title><link rel="stylesheet" href="./style.css?v=20261208-code-review1"><link rel="stylesheet" href="./extras.css?v=20261208-code-review1"><link rel="stylesheet" href="./dashboard.css?v=20261208-code-review1"><link rel="stylesheet" href="./home.css?v=20261208-code-review1"><script type="module" src="./entry.js?v=simple1"></script><link rel="stylesheet" href="./images.css?v=20261208-code-review1">
+<link rel="stylesheet" href="./automation.css?v=20261208-code-review1"><link rel="manifest" href="./manifest.webmanifest?v=20261208-code-review1"><meta name="theme-color" content="#123d55"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="管制事項"><title>管制事項・鹿野分隊即時看板</title><link rel="stylesheet" href="./style.css?v=20261208-code-review1"><link rel="stylesheet" href="./extras.css?v=20261208-code-review1"><link rel="stylesheet" href="./dashboard.css?v=20261208-code-review1"><link rel="stylesheet" href="./home.css?v=20261208-code-review1"><script type="module" src="./entry.js?v=simple2"></script><link rel="stylesheet" href="./images.css?v=20261208-code-review1">
 <link rel="stylesheet" href="./originals.css?v=20261208-code-review1"><link rel="stylesheet" href="./workspace.css?v=20261208-code-review1">
 <link rel="stylesheet" href="./duty.css?v=20261208-code-review1">
 <link rel="stylesheet" href="./duty-board.css?v=20261208-code-review1"><link rel="stylesheet" href="./todos-theme.css?v=20261208-code-review1"><link rel="stylesheet" href="./platform-nav.css?v=20261210-platform-navigation1"><link rel="stylesheet" href="./platform-header.css?v=20261208-code-review1"><link rel="stylesheet" href="./urgency.css?v=20261208-code-review1"><link rel="stylesheet" href="./simple.css?v=1"></head>
@@ -11,7 +11,7 @@
 <div id="setup" class="notice" hidden>網站尚未連接資料服務。完成部署設定後即可登入。</div>
 <form id="loginForm"><label for="email">電子郵件</label><input id="email" type="email" autocomplete="username" required>
 <label for="password">密碼</label><input id="password" type="password" autocomplete="current-password" required minlength="6">
-<button id="loginButton" type="submit">登入</button></form><p id="loginError" class="error" role="alert"></p><p class="muted">使用已獲授權的網站帳號。原始資料保留在本機；啟用雲端原文同步後，可在授權裝置查看。</p></section>
+<button id="loginButton" disabled type="submit">登入</button></form><p id="loginError" class="error" role="alert"></p><p class="muted">使用已獲授權的網站帳號。原始資料保留在本機；啟用雲端原文同步後，可在授權裝置查看。</p></section>
 <section id="workspace" hidden><button type="button" id="manualAdd" hidden>＋ 新增管制事項</button>
 <dialog id="manualDialog" aria-labelledby="manualTitle">
 <form id="manualForm" style="display:grid;gap:12px;width:min(380px,72vw)">

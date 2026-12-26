@@ -252,7 +252,7 @@ function selectDashboard(view){$('policyFilter').value='';selectDashboardView(vi
 function refreshUrgentDeadlines(){
  if(document.hidden||!cloud?.session())return;
  const now=new Date();for(const row of all){row.deadline=deadline(row,row.state,now);if(!row.linked_todo_keys)effective(row,now);}
- const interacting=editing||drafts.size||document.querySelector('.original[open]')||document.activeElement?.matches('input,textarea,select,button');
+ const interacting=editing||drafts.size||document.querySelector('.task-options[open]')||document.querySelector('.original[open]')||document.activeElement?.matches('input,textarea,select,button');
  if(!interacting){render();return;}
  // Update only indicators while someone is editing or reading; do not replace or move their row.
  const lookup=new Map(all.map(row=>[row.todo_key,row]));
@@ -364,11 +364,15 @@ window.addEventListener('beforeunload',event=>{if(drafts.size){event.preventDefa
 
 let manualRow,manualKey;
 const manualForm=$('manualForm');
+manualForm.elements.due.oninput=()=>{
+ $('advance').disabled=!manualForm.elements.due.value;
+};
 function openManual(row){
  manualRow=row;
  manualKey=row?.todo_key||Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
  manualForm.reset();
  $('advance').parentElement.hidden=!!row;
+ $('advance').disabled=true;
  $('manualTitle').textContent=row?'修改管制事項':'新增管制事項';
  $('manualSave').textContent=row?'儲存':'新增';
  manualForm.elements.due.disabled=!!row;
@@ -642,6 +646,7 @@ function arrange(){
    const today=new Date(taipeiStamp(Date.now()).slice(0,10)+'T00:00Z');
    today.setUTCDate(today.getUTCDate()+(offset===7?(7-today.getUTCDay())%7:offset));
    input.value=today.toISOString().slice(0,10)+'T'+(input.value.slice(11)||'17:00');
+   input.dispatchEvent(new Event('input'));
   };
   shortcuts.append(b);
  }
@@ -649,3 +654,4 @@ function arrange(){
  if(location.hash==='#groupSettingsPanel'){tools.open=true;$('groupSettingsPanel').open=true;}
 }
 arrange();
+if(cloud)$('loginButton').disabled=false;
