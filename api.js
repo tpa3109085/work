@@ -17,16 +17,16 @@ export class Cloud{
  resetCaches(){this.cacheOwner=null;this.originals=new Map();this.imageRows=new Map();this.versions=new Map();this.dataPromise=null;this.imagePromise=null;this.listCache=null;this.registryCache=null;this.boardCache=null;}
  scope(){const s=this.session();if(!s)throw Error('請先登入');const owner=s.user?.id||s.user?.email||'session';if(this.cacheOwner!==owner){this.resetCaches();this.cacheOwner=owner;}return owner;}
  checkScope(owner){if(this.scope()!==owner)throw Error('帳號已切換，請重新讀取資料');}
- async request(path,{method='GET',body,auth=true,retried=false}={}){
+ async request(path,{method='GET',body,auth=true,retried=false,prefer}={}){
   let session=this.session();
   const owner=auth?(session?.user?.id||session?.user?.email):null;
   if(auth&&session&&session.expires_at<Date.now()+30000){await this.refresh();session=this.session();}
   if(auth&&!session)throw Error('請先登入');
   if(owner&&owner!==(session?.user?.id||session?.user?.email))throw Error('帳號已切換，請重新讀取資料');
-  const response=await this.fetcher(this.url+path,{method,headers:{apikey:this.key,...(auth?{Authorization:'Bearer '+session.access_token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+  const response=await this.fetcher(this.url+path,{method,headers:{...(prefer?{Prefer:prefer}:{}),apikey:this.key,...(auth?{Authorization:'Bearer '+session.access_token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
   const text=await response.text();let result;try{result=text?JSON.parse(text):null;}catch{throw Error('資料服務回覆格式不正確');}
   if(owner&&owner!==(this.session()?.user?.id||this.session()?.user?.email))throw Error('帳號已切換，請重新讀取資料');
-  if(!response.ok){if(response.status===401&&auth&&!retried){await this.refresh();return this.request(path,{method,body,auth,retried:true});}if(response.status===401&&auth)this.clear();const error=Error(response.status===401?'登入已失效，請重新登入':result?.msg||result?.message||result?.error_description||'資料服務暫時無法使用');error.status=response.status;throw error;}
+  if(!response.ok){if(response.status===401&&auth&&!retried){await this.refresh();return this.request(path,{method,body,auth,retried:true,prefer});}if(response.status===401&&auth)this.clear();const error=Error(response.status===401?'登入已失效，請重新登入':result?.msg||result?.message||result?.error_description||'資料服務暫時無法使用');error.status=response.status;throw error;}
   const serverDate=Date.parse(response.headers?.get?.('date'));if(result&&typeof result==='object'&&Number.isFinite(serverDate))this.responseTimes.set(result,serverDate);
   return result;
  }
@@ -54,7 +54,14 @@ export class Cloud{
   return {states,registry:this.registryCache.registry};
  }
 
- async logout(){try{await this.request('/auth/v1/logout',{method:'POST'});}finally{this.clear();}}
+ async logout(){
+  if(globalThis.navigator?.serviceWorker && this.storage.getItem('mc-push-owner')){
+   const registration=await navigator.serviceWorker.getRegistration();
+   const subscription=await registration?.pushManager?.getSubscription();
+   if(subscription)await subscription.unsubscribe();
+   this.storage.removeItem('mc-push-owner');
+  }
+  try{await this.request('/auth/v1/logout',{method:'POST'});}finally{this.clear();}}
  async data({reconcile=false}={}){
   const owner=this.scope();if(this.dataPromise){const value=await this.dataPromise;if(!reconcile)return value;this.checkScope(owner);}
   const work=this.readData(owner,reconcile);this.dataPromise=work;try{return await work;}finally{if(this.dataPromise===work)this.dataPromise=null;}
@@ -92,7 +99,10 @@ export class Cloud{
   // Commit only after every page succeeds: failed requests never advance cursors.
   const boundary=responseTimes.length?new Date(Math.min(...responseTimes)-2000).toISOString():null;
   this.listCache={owner,todos,states,reconciledAt,cursorMode:boundary?'server':'record',todoCursor:boundary||newest(todoChanges,['synced_at'],previous?.todoCursor),stateCursor:boundary||newest(stateChanges,['completed_updated_at','deadline_updated_at','assignment_updated_at'],previous?.stateCursor)};
-  const rows=[...todos.values()].filter(r=>r.analysis_note!==HIDDEN_SOURCE_NOTE);
+  const rows=[...todos.values()].filter(r=>r.analysis_note!==HIDDEN_SOURCE_NOTE).map(row=>
+   row.subject==='MessageControl Manual v1'
+    ? {...row,source_type:'手動',subject:'自行新增',original_text:row.task}
+    : row);
   this.versions=new Map(rows.map(r=>[r.todo_key,r.synced_at]));
   const key='7064a36c54e35977e4e086cc3cd6ffca2339fc5fc585daea2a4a9ae0d7d34ea1',index=todos.get(key);
   if(!index)return {todos:rows,states:[...states.values()]};
@@ -102,7 +112,7 @@ export class Cloud{
   const current=[],history=[];
   for(const row of rows){
     const info=policy.items[row.todo_key];
-    if(info)current.push({...row,...info});else history.push(row);
+    if(row.source_type==='手動')current.push(row);else if(info)current.push({...row,...info});else history.push(row);
   }
   return {todos:current,history,notices:policy.notices||[],states:[...states.values()]};
  }

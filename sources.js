@@ -36,6 +36,7 @@ export function sourceOptions(rows, emailType = EMAIL_SOURCE, removed = []) {
   ['', '全部來源'],
   [LINE_SOURCE, '全部 LINE 群組'],
   [emailType, '郵件'],
+  ['手動','手動新增'],
   ...groups.map(name => [`${GROUP_PREFIX}${name}`, `LINE · ${name}`])
  ];
 }

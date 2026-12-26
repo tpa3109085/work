@@ -5,7 +5,7 @@ import {calendarEventUrl} from './calendar.js?v=20261208-code-review1';
 import {LocalCloud} from './local.js?v=20261208-code-review1';
 import {GroupSettings,readRegistry,bindGroupSettingsLink} from './groups.js?v=20261222-retry4';
 import {RemoteControl} from './remote.js?v=20261222-retry4';
-import {matchesSource,renderSourceOptions} from './sources.js?v=20261208-code-review1';
+import {matchesSource,renderSourceOptions} from './sources.js?v=manualSync1';
 import {renderOriginal} from './originals.js?v=20261208-code-review1';
 import {readImages,renderImages} from './images.js?v=20261208-code-review1';
 import {inDueWindow,matchesDueFilter} from './tracking.js?v=20261208-code-review1';
@@ -15,7 +15,7 @@ import {selectDashboardView} from './dashboard.js?v=20261208-code-review1';
 import {AssignmentDrafts,sortTasks,resetFilters,matchesSmartSearch} from './workspace.js?v=20261208-code-review1';
 import {paintUrgency,renderUrgencySummary} from './urgency.js?v=20261208-code-review1';
 import config from './config.js?v=20261208-code-review1';
-import {Cloud} from './api.js?v=20261215-cloudpolicy3';
+import {Cloud} from './api.js?v=manualSync1';
 import {deadline,mergeRows,validDate,validTime} from './core.js?v=20261208-code-review1';
 import {applyCrossMatches,updateLinkedKeys} from './cross-match.js?v=steps1';
 const REMOTE_POLL_MS=5000;
@@ -176,6 +176,12 @@ function render(){
    const completed=node('td');completed.append(check);const priority=node('td',x.priority,'priority '+x.priority);
   const task=node('td',undefined,'task');const source=original(x);const title=node('button',x.task,'task-title task-link');title.type='button';title.setAttribute('aria-expanded','false');title.addEventListener('click',()=>{source.open=!source.open;title.setAttribute('aria-expanded',String(source.open));});source.addEventListener('toggle',()=>title.setAttribute('aria-expanded',String(source.open)));
   const noteDiv=node('div',x.sources?.length>1?`郵件 + LINE · ${x.sources.map(source=>source.subject).filter(Boolean).join('／')}`:`${x.source_type} · ${x.subject||''}`,'task-note');
+  if(x.source_type==='手動'){
+   const edit=node('button','修改事項','secondary');
+   edit.type='button';
+   edit.onclick=()=>openManual(x);
+   noteDiv.append(edit);
+  }
   if(x.category){
     noteDiv.append(node('div',[x.category+' '+x.categoryName,x.reply?'需回覆':'',x.locked?'特殊規則保護':'',x.escalation?x.basePriority+' → '+x.priority+' '+x.escalation:''].filter(Boolean).join(' · ')));
     const info=node('details');info.append(node('summary','優先級依據'),node('p','原始 '+x.originalPriority+' ｜ 分類後 '+x.basePriority+' ｜ 目前 '+x.priority+' ｜ '+(x.reason||x.categoryName)));noteDiv.append(info);
@@ -340,3 +346,101 @@ document.addEventListener('visibilitychange',resumeHomeScreen);
 window.addEventListener('online',()=>{if(!document.hidden){remote?.refresh({force:true});if(cloud?.session())load();}});
 
 window.addEventListener('beforeunload',event=>{if(drafts.size){event.preventDefault();event.returnValue='';}});
+
+let manualRow,manualKey;
+const manualForm=$('manualForm');
+function openManual(row){
+ manualRow=row;
+ manualKey=row?.todo_key||Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
+ manualForm.reset();
+ $('manualTitle').textContent=row?'修改管制事項':'新增管制事項';
+ $('manualSave').textContent=row?'儲存':'新增';
+ manualForm.elements.due.disabled=!!row;
+ manualForm.elements.due.parentElement.hidden=!!row;
+ if(row){
+  manualForm.elements.task.value=row.task;
+  manualForm.elements.owner.value=row.assigned_to==='待確認'?'':row.assigned_to;
+  manualForm.elements.priority.value=row.priority;
+ }
+ $('manualError').textContent='';
+ $('manualDialog').showModal();
+}
+$('manualAdd').hidden=false;
+$('manualAdd').onclick=()=>openManual(null);
+$('manualCancel').onclick=()=>$('manualDialog').close();
+manualForm.onsubmit=async event=>{
+ event.preventDefault();
+ const data=Object.fromEntries(new FormData(manualForm));
+ $('manualSave').disabled=true;
+ try{
+  data.task=data.task.trim();
+  if(!data.task)throw Error('請輸入事項內容');
+  if(cloud.local){
+   await cloud.get('/api/manual',{...data,key:manualKey,edit:!!manualRow});
+  }else{
+   const fields={task:data.task,assigned_to:data.owner.trim(),priority:data.priority,synced_at:new Date().toISOString()};
+   const table='/rest/v1/mc_cloud_todos';
+   if(manualRow){
+    const changed=await cloud.request(table+'?todo_key=eq.'+manualKey+'&synced_at=eq.'+encodeURIComponent(manualRow.synced_at),{
+     method:'PATCH',body:fields,prefer:'return=representation'});
+    if(!changed.length)throw Error('其他裝置已更新此項目，請重新整理後再修改。');
+   }else{
+    const [day,clock]=data.due.split('T');
+    await cloud.request(table,{method:'POST',body:{...fields,todo_key:manualKey,source_type:'Email',
+     subject:'MessageControl Manual v1',analysis_date:day,analysis_time:clock,analysis_note:day+' '+clock}});
+   }
+   cloud.listCache=null;
+  }
+  $('manualDialog').close();
+  document.querySelectorAll('.original[open]').forEach(item=>item.open=false);
+  $('resetFilters').click();
+  await load({reconcile:true});
+  $('saveNotice').textContent=manualRow?'事項已更新':'已新增管制事項';
+ }catch(error){$('manualError').textContent=error.message;}
+ finally{$('manualSave').disabled=false;}
+};
+
+const pushButton=$('enablePush'),pushStatus=$('pushStatus');
+const applicationServerKey='BFjLnQEBhM9y4kepkDXZfls8aj9LbRhirozs_eCwwW-EzXDRuBfAlTMolknLQi1clLorjVOnBTGByNPDB1-06SU';
+if(!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)){
+ pushButton.disabled=true;
+ pushStatus.textContent='此瀏覽器未提供推播。iPhone 請先用 Safari 加入主畫面，再從主畫面開啟。';
+}else{
+ const ready=navigator.serviceWorker.register('./push-worker.js').then(()=>navigator.serviceWorker.ready);
+ ready.then(reg=>reg.pushManager.getSubscription()).then(sub=>{
+  if(sub&&localStorage.getItem('mc-push-owner')===cloud.scope())pushButton.textContent='停用此裝置推播';
+ }).catch(()=>{pushStatus.textContent='推播服務尚未就緒，請重新整理。'});
+ pushButton.onclick=async()=>{
+  pushButton.disabled=true;
+  try{
+   const owner=cloud.scope();
+   const disable=pushButton.textContent.startsWith('停用');
+   if(!disable&&await Notification.requestPermission()!=='granted')throw Error('請在裝置設定中允許通知。');
+   const reg=await ready;
+   let sub=await reg.pushManager.getSubscription();
+   if(sub&&(disable||localStorage.getItem('mc-push-owner')!==owner)){
+    await sub.unsubscribe();
+    sub=null;
+   }
+   if(disable){
+    localStorage.removeItem('mc-push-owner');
+    pushButton.textContent='啟用此裝置推播';
+    pushStatus.textContent='已停用推播';
+    return;
+   }
+   sub=sub||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey});
+   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint));
+   const key=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+   cloud.checkScope(owner);
+   await cloud.request('/rest/v1/mc_cloud_todos?on_conflict=owner_id,todo_key',{
+    method:'POST',prefer:'resolution=merge-duplicates,return=minimal',
+    body:{owner_id:owner,todo_key:key,task:'推播裝置',subject:'MessageControl Push v1',source_type:'LINE',
+     analysis_note:'已併入同人10分鐘圖文待辦或依名單排除',original_text:JSON.stringify(sub),synced_at:new Date().toISOString()}});
+   localStorage.setItem('mc-push-owner',owner);
+   pushButton.textContent='停用此裝置推播';
+   pushStatus.textContent='推播已啟用，提示音依裝置通知設定播放。';
+   await reg.showNotification('管制事項',{body:'此裝置已啟用到期提醒',silent:false});
+  }catch(error){pushStatus.textContent=error.message;}
+  finally{pushButton.disabled=false;}
+ };
+}
