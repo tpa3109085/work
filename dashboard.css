@@ -51,3 +51,11 @@ body:has(#workspace[hidden]) #bell,#bellCount[hidden],#moreFilters[hidden]{displ
  #moreFilters select{font-size:14px;padding:9px 5px}
  #bell{top:10px;right:10px}
 }
+
+.task-list-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.todos-page .task-list-heading #taskListTitle{margin:0}
+.task-list-heading #manualAdd{margin-left:auto;min-height:44px;white-space:nowrap}
+@media(max-width:520px){
+ .todos-page .task-list-heading #taskListTitle{font-size:18px}
+ .task-list-heading #manualAdd{font-size:14px;padding:8px 10px}
+}

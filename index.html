@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
-<link rel="stylesheet" href="./automation.css?v=20261208-code-review1"><link rel="manifest" href="./manifest.webmanifest?v=20261208-code-review1"><meta name="theme-color" content="#123d55"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="管制事項"><title>管制事項・鹿野分隊即時看板</title><link rel="stylesheet" href="./style.css?v=20261208-code-review1"><link rel="stylesheet" href="./extras.css?v=20261208-code-review1"><link rel="stylesheet" href="./dashboard.css?v=bell2"><link rel="stylesheet" href="./home.css?v=20261208-code-review1"><script type="module" src="./entry.js?v=sync3"></script><link rel="stylesheet" href="./images.css?v=20261208-code-review1">
+<link rel="stylesheet" href="./automation.css?v=20261208-code-review1"><link rel="manifest" href="./manifest.webmanifest?v=20261208-code-review1"><meta name="theme-color" content="#123d55"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="管制事項"><title>管制事項・鹿野分隊即時看板</title><link rel="stylesheet" href="./style.css?v=20261208-code-review1"><link rel="stylesheet" href="./extras.css?v=20261208-code-review1"><link rel="stylesheet" href="./dashboard.css?v=listadd1"><link rel="stylesheet" href="./home.css?v=20261208-code-review1"><script type="module" src="./entry.js?v=sync3"></script><link rel="stylesheet" href="./images.css?v=20261208-code-review1">
 <link rel="stylesheet" href="./originals.css?v=20261208-code-review1"><link rel="stylesheet" href="./workspace.css?v=20261208-code-review1">
 <link rel="stylesheet" href="./duty.css?v=20261208-code-review1">
 <link rel="stylesheet" href="./duty-board.css?v=20261208-code-review1"><link rel="stylesheet" href="./todos-theme.css?v=20261208-code-review1"><link rel="stylesheet" href="./platform-nav.css?v=20261210-platform-navigation1"><link rel="stylesheet" href="./platform-header.css?v=20261208-code-review1"><link rel="stylesheet" href="./urgency.css?v=20261208-code-review1"></head>
@@ -15,7 +15,7 @@
 <section id="workspace" hidden>
 <dialog id="notificationBox" aria-labelledby="notificationTitle">
 <form method="dialog"><h2 id="notificationTitle">通知</h2><button aria-label="關閉通知">關閉</button></form>
-<p id="bellEmpty">目前沒有到期提醒</p><div id="reminders" class="notice" role="status" hidden></div><button id="enablePush" type="button">啟用此裝置推播</button><p id="pushStatus" role="status"></p></dialog><button type="button" id="manualAdd" hidden>＋ 新增管制事項</button>
+<p id="bellEmpty">目前沒有到期提醒</p><div id="reminders" class="notice" role="status" hidden></div><button id="enablePush" type="button">啟用此裝置推播</button><p id="pushStatus" role="status"></p></dialog>
 <dialog id="manualDialog" aria-labelledby="manualTitle">
 <form id="manualForm" style="display:grid;gap:12px;width:min(380px,72vw)">
 <h2 id="manualTitle">新增管制事項</h2>
@@ -40,7 +40,7 @@
 </details><details class="panel group-settings" id="groupSettingsPanel"><summary>每日 10:00、18:00 群組排程設定</summary><p class="muted">兩端共用同一份本機群組設定。刪除後停止自動匯出與分析，並同步移除來源選項；聊天、圖片和既有待辦保留。重新輸入群組名稱可再次加入。</p><p class="group-message" role="status"></p><div class="group-grid"></div></details>
   </div>
 </details>
-<section class="panel task-list-panel"><h2 id="taskListTitle" tabindex="-1">管制事項清單</h2><div class="toolbar"><input id="search" type="search" placeholder="搜尋事項、承辦人或來源" aria-label="智慧搜尋待辦">
+<section class="panel task-list-panel"><div class="task-list-heading"><h2 id="taskListTitle" tabindex="-1">管制事項清單</h2><button type="button" id="manualAdd" hidden>＋ 新增管制事項</button></div><div class="toolbar"><input id="search" type="search" placeholder="搜尋事項、承辦人或來源" aria-label="智慧搜尋待辦">
 <button type="button" class="secondary" id="filtersToggle" aria-expanded="false" aria-controls="moreFilters">篩選 ▾</button><button id="bulkMode" class="secondary" type="button" aria-pressed="false">批量選取</button><button id="refresh" class="secondary">重新整理</button></div><div id="moreFilters" hidden><select id="source" aria-label="來源"><option value="">全部來源</option><option>LINE</option><option value="Email">郵件</option></select>
 <select id="policyFilter" aria-label="工作分類"><option value="">全部工作分類</option><option value="reply">需要回覆</option><option value="up">自動升級</option><option value="training">訓練及會議</option></select>
 <select id="priority" aria-label="優先級"><option value="">全部優先級</option><option value="P1">P1 緊急</option><option value="P2">P2 重要</option><option value="P3">P3 一般</option><option value="P4">P4 低優先</option><option>待確認</option></select>
