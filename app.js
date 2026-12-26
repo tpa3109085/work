@@ -39,6 +39,19 @@ let cloud,all=[],editing=null,busy=false;
 let galleryRows=[],galleryLoaded=false,galleryOwner=null;
 const selectedKeys=new Set();
 let bulkMode=false;
+const savedMessage=$('saveNotice');
+let savedTimer;
+new MutationObserver(()=>{
+ clearTimeout(savedTimer);
+ if(savedMessage.textContent)savedTimer=setTimeout(()=>savedMessage.textContent='',3500);
+}).observe(savedMessage,{childList:true});
+const syncDot=$('connectionStatus');
+new MutationObserver(()=>{syncDot.title=syncDot.textContent}).observe(syncDot,{childList:true});
+const bulkButton=$('bulkMode');
+new MutationObserver(()=>{
+ $('bulkMenu').open=bulkMode;
+ $('bulkMenu').querySelector('summary').textContent=bulkMode?'批量選取中':'更多';
+}).observe(bulkButton,{attributes:true,attributeFilter:['aria-pressed']});
 const drafts=new AssignmentDrafts();
 try{cloud=['127.0.0.1','localhost'].includes(location.hostname)?new LocalCloud():new Cloud(config);}catch{$('setup').hidden=false;$('loginButton').disabled=true;}
 if(cloud){remote=new RemoteControl(cloud,$('remoteControl'));groupControls=new GroupSettings(cloud,$('groupSettingsPanel'),registry=>{removedSources=registry.removed||[];renderSourceOptions($('source'),all,removedSources);if(!document.activeElement?.matches('textarea,input'))render();},remote);remote.onRegistry=registry=>groupControls.update(registry);setInterval(()=>{if(!document.hidden)remote.refresh();},REMOTE_POLL_MS);if(cloud.local){$('localShortcut').hidden=true;$('loginPanel').hidden=true;$('workspace').hidden=false;}}
@@ -211,12 +224,15 @@ function render(){
      return;
     }
     check.disabled=true;
-    try{await updateLinkedKeys(x,key=>cloud.complete(key,check.checked));await load();}catch(e){check.checked=x.completed;$('error').textContent=e.message;}finally{check.disabled=false;}
+    try{await updateLinkedKeys(x,key=>cloud.complete(key,check.checked));$('saveNotice').textContent=check.checked?'已完成':'已恢復待辦';await load();}catch(e){check.checked=x.completed;$('error').textContent=e.message;}finally{check.disabled=false;}
    });
    const completed=node('td');completed.append(check);const priority=node('td',undefined,'priority '+x.priority);
    const label={P1:'P1 緊急',P2:'P2 重要',P3:'P3 一般',P4:'P4 低優先'}[x.priority]||'待確認';
    priority.append(node('span',label,'priority-label'));
-  const task=node('td',undefined,'task');const source=original(x);const title=node('button',x.task,'task-title task-link');title.type='button';title.setAttribute('aria-expanded','false');title.addEventListener('click',()=>{source.open=!source.open;title.setAttribute('aria-expanded',String(source.open));});source.addEventListener('toggle',()=>title.setAttribute('aria-expanded',String(source.open)));
+  const task=node('td',undefined,'task');const source=original(x);const title=node('button',x.task,'task-title task-link');title.type='button';
+  title.title=x.source_type==='手動'?'修改事項':'修改期限';
+  title.setAttribute('aria-haspopup','dialog');
+  title.onclick=()=>x.source_type==='手動'?openManual(x):openDeadline(x);
   const noteDiv=node('div',x.sources?.length>1?`郵件 + LINE · ${x.sources.map(source=>source.subject).filter(Boolean).join('／')}`:`${x.source_type} · ${x.subject||''}`,'task-note');
   if(x.source_type==='手動'){
    const edit=node('button','修改事項','secondary');
@@ -394,6 +410,7 @@ function openManual(row){
  manualRow=row;
  manualKey=row?.todo_key||Array.from(crypto.getRandomValues(new Uint8Array(32)),byte=>byte.toString(16).padStart(2,'0')).join('');
  manualForm.reset();
+ $('manualOptions').open=!!row;
  $('manualTitle').textContent=row?'修改管制事項':'新增管制事項';
  $('manualSave').textContent=row?'儲存':'新增';
  manualForm.elements.due.disabled=!!row;

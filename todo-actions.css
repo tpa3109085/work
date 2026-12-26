@@ -1,0 +1,6 @@
+#manualOptions summary,#bulkMenu summary{cursor:pointer;padding:10px 12px;color:#16557a;font-weight:650}
+#bulkMenu{align-self:center;border-radius:10px;background:#edf4f7}
+#bulkMenu button{margin:4px}
+#manualOptions label,#manualOptions small{display:block;margin:8px 0}
+#connectionStatus[data-status=connected]{font-size:0;padding:0;border:0;background:none;line-height:1;width:14px;min-width:0}
+#connectionStatus[data-status=connected]::before{content:'';display:inline-block;width:11px;height:11px;background:#11835d;border-radius:50%;box-shadow:0 0 0 3px #e0f5ea}

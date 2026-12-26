@@ -7,12 +7,13 @@ header,li{display:flex;align-items:center;justify-content:space-between;flex-wra
 header{background:#193951;color:white}strong{margin-right:auto}button,select{font:inherit;padding:6px 10px;background:#fff;color:#17364b;border:none;border-radius:8px;cursor:pointer}
 main{display:grid;grid-template-columns:minmax(0,1fr) 295px}
 figure{margin:0;background:radial-gradient(#fff,#deebed);display:grid;align-items:center}
-canvas{display:block;width:100%}ul{list-style:none;padding:0;margin:0}li{border-bottom:1px solid #edf0f2;gap:2px;font-size:15px}
+li{cursor:pointer}li[aria-pressed=true]{background:#e2f6ef}#progress{overflow-wrap:anywhere;padding:10px;background:#eaf6fa;color:#173d56;border-radius:10px}
+canvas{cursor:pointer;display:block;width:100%}ul{list-style:none;padding:0;margin:0}li{border-bottom:1px solid #edf0f2;gap:2px;font-size:15px}
 small{width:100%;color:#547080;font-size:13px}em{font-style:normal;font-weight:bold;color:#50677a}
 .running,.success{color:#06755e}.failed,.partial,.review,.retry_wait{color:#bb4327}
 footer{padding:10px 16px;font-size:13px;color:#466175} @media(max-width:820px){main{display:block}strong{width:100%}}
 </style><header><strong>分隊智慧辦公室</strong><select id="mode" aria-label="動畫模式"><option>自動節能</option><option>標準模式</option><option>省電模式</option></select><button id="pause">暫停動畫</button><button id="close">收合</button></header>
-<main><figure><canvas id="cv" width="1060" height="610" aria-label="四個工作站與排程送件員"></canvas></figure><ul></ul></main>
+<main><figure><canvas id="cv" width="1060" height="610" aria-label="四個工作站與排程送件員"></canvas><figcaption id="progress" role="status" hidden></figcaption></figure><ul></ul></main>
 <footer id="info"></footer>`
 const $=id=>root.getElementById(id),cv=$('cv'),bg=cv.cloneNode(),fg=cv.getContext('2d');let c=bg.getContext('2d');
 const P=(u,v,z=0)=>[480+u-v,144+(u+v)*.42-z],ink='#213b53',white='#fff',red='#e25439';
@@ -70,6 +71,26 @@ function drink(x,y,elapsed){
  line(X+i,Y-h-4,X+i+Math.sin(h/3)*3,Y-h-9,'#ffffffcf',2)
  }
 }
+let selected=-1
+function showProgress(i){
+ selected=i
+ const output=$('progress')
+ output.hidden=i<0
+ root.querySelectorAll('li').forEach((li,n)=>li.setAttribute('aria-pressed',String(n===i)))
+ if(i<0)return
+ const [status,detail]=rows[i]
+ const job=report?.items.find(x=>x.name===['LINE 匯出與分析','','郵件同步與分析','','排程與 AI 佇列'][i])
+ output.textContent=[[...names,'背景排程'][i],labels[status],detail,!old&&job?.note].filter(Boolean).join(' · ')
+}
+cv.onclick=e=>{
+ const bounds=cv.getBoundingClientRect(),x=(e.clientX-bounds.left)*cv.width/bounds.width,y=(e.clientY-bounds.top)*cv.height/bounds.height
+ let closest=78,index=-1
+ ;[...desks,position].forEach(([u,v],i)=>{
+  const [a,b]=P(u,v),distance=Math.hypot(x-a,y-b+(i===4?38:48))
+  if(distance<closest){closest=distance;index=i}
+ })
+ if(rows.length)showProgress(selected===index?-1:index)
+}
 function update(r){
  report=r
  old=!!r&&(!Number.isFinite(Date.parse(r.reported_at))||isOld(r))
@@ -87,7 +108,11 @@ function update(r){
  const li=document.createElement('li')
  for(const [tag,text] of [['b',[...names,'背景排程'][i]],['em',labels[s]],['small',d]]){
  const el=document.createElement(tag);el.textContent=text;el.className=tag==='em'?s:'';li.append(el)}
+ li.tabIndex=0;li.setAttribute('role','button')
+ li.onclick=()=>showProgress(selected===i?-1:i)
+ li.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();li.click()}}
  ul.append(li)})
+ showProgress(selected)
  const next=rows.findIndex(([s,d],i)=>i<4&&s==='running'&&before[i]?.[0]!==s)
  const free=r&&!old&&m.b===false&&!m.q&&!rows.some(([s])=>s==='running')
  if(!free&&rest!==null){origin=position;rest=null;start=t;from=(stage+1)%4}

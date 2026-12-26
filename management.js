@@ -16,7 +16,10 @@ async function api(data,path='/api/management'){
  const r=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});
  const v=await r.json();if(!r.ok||v.error)throw Error(v.error||'服務異常');return v
 }
-async function run(data){const v=await api(data);await load();$('notice').textContent=v.message}
+async function run(data){const v=await api(data);await load();if(!$('notice').textContent&&v.message){
+ $('notice').textContent=v.message
+ setTimeout(()=>{if($('notice').textContent===v.message)$('notice').textContent=''},3500)
+}}
 function schedule(p,r,c){
  const now=new Date(Date.now()+28800000),day=now.toISOString().slice(0,10);
  const fresh=day===new Date(Date.parse(r.reported_at)+28800000).toISOString().slice(0,10);
@@ -60,13 +63,47 @@ $('officeToggle').onclick=async()=>{
  const btn=$('officeToggle'),host=$('office')
  btn.disabled=true
  try{
- if(!office)office=(await import('./office-live.js?v=tea1')).mount(host,automationIsOld)
+ if(!office)office=(await import('./office-live.js?v=ease2')).mount(host,automationIsOld)
  host.hidden=!host.hidden
  btn.setAttribute('aria-expanded',String(!host.hidden))
  btn.textContent=host.hidden?'開啟動態辦公室':'收合動態辦公室'
  office.update(latest)
  }catch(e){btn.textContent='辦公室載入失敗，點此重試';console.error(e)}
  finally{btn.disabled=false}
+}
+function mailChecks(parent){
+ if(!local){add(parent,'p','請至本機管理中心查看核對清單，逐封比對原信與附件。','dim');return}
+ const box=add(parent,'details','','sp')
+ const summary=add(box,'summary','查看郵件核對清單')
+ const body=add(box,'div')
+ box.ontoggle=async()=>{
+  if(!box.open||box.dataset.busy)return
+  box.dataset.busy='1'
+  body.textContent='正在讀取…'
+  try{
+   const {items}=await api({op:'mail_checks'})
+   body.replaceChildren()
+   summary.textContent='郵件核對清單（'+items.length+' 封）'
+   const filter=add(body,'select')
+   filter.setAttribute('aria-label','核對原因')
+   for(const kind of new Set(['全部',...items.map(x=>x.kind)])){
+    add(filter,'option',kind+'（'+items.filter(x=>kind==='全部'||x.kind===kind).length+'）').value=kind
+   }
+   const list=add(body,'div')
+   filter.onchange=()=>{
+    list.replaceChildren()
+    for(const x of items.filter(x=>filter.value==='全部'||filter.value===x.kind)){
+     const entry=add(list,'p')
+     entry.style.overflowWrap='anywhere'
+     const a=add(entry,'a',x.subject||'無主旨')
+     a.href='/email/'+x.id;a.target='_blank';a.rel='noopener'
+     add(entry,'small',x.kind+' · '+x.reason,'dim').style.display='block'
+    }
+   }
+   filter.onchange()
+  }catch(e){body.textContent=e.message+'，請收合後重試'}
+  finally{delete box.dataset.busy}
+ }
 }
 function render(r){
  receive(r)
@@ -79,13 +116,22 @@ function render(r){
  }
  const pair=add(host,'div','','pair');schedule(panel(pair,'今日採集與分析'),r,c);
  const jobs=panel(pair,'流程狀態與異常處理');
+ const normal=r.items.filter(x=>['success','idle','waiting'].includes(x.status)&&!x.retry_groups?.length)
+ const folded=el('details','','sp')
+ add(folded,'summary','正常與待執行流程（'+normal.length+'）')
  for(const x of r.items){
-  const row=add(jobs,'div','','row'),info=add(row,'div','','grow');add(info,'b',x.name);add(info,'small','　'+fmt(x.at));badge(row,x.status);
-  if(x.note)add(jobs,'p',x.note,'dim');
-  if(x.last_failure_message)add(jobs,'small','最近異常 · '+x.last_failure_message);
-  if(x.retry_groups?.length)link(jobs,'開啟群組重試','./?view=todos#automationPanel');
-  if(local&&x.name.startsWith('郵件')&&['partial','failed'].includes(x.status))button(jobs,'重試未完成郵件分析',()=>confirm('重新分析失敗及待分析郵件？')&&run({op:'mail'}))
+  const target=normal.includes(x)?folded:jobs
+  const row=add(target,'div','','row'),info=add(row,'div','','grow');add(info,'b',x.name);add(info,'small','　'+fmt(x.at));if(x.name.startsWith('郵件')&&x.status==='review'){
+   add(row,'span','同步完成','pill')
+   add(row,'span','內容待核對','pill warn')
+  }else badge(row,x.status);
+  if(x.note)add(target,'p',x.note,'dim');
+  if(x.name.startsWith('郵件')&&(x.status==='review'||/[1-9]\d* 封原信/.test(x.note||'')))mailChecks(target)
+  if(x.last_failure_message)add(target,'small','最近異常 · '+x.last_failure_message);
+  if(x.retry_groups?.length)link(target,'開啟群組重試','./?view=todos#automationPanel');
+  if(local&&x.name.startsWith('郵件')&&['partial','failed'].includes(x.status))button(target,'重試未完成郵件分析',()=>confirm('重新分析失敗及待分析郵件？')&&run({op:'mail'}))
  }
+ if(normal.length)jobs.append(folded)
  link(jobs,'前往看板查看或重讀來源','./?view=duty');
  const policy=panel(host,'資料保存期限');
  if(c.v===version){

@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
-<link rel="stylesheet" href="./automation.css?v=20261208-code-review1"><link rel="manifest" href="./manifest.webmanifest?v=20261208-code-review1"><meta name="theme-color" content="#123d55"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="管制事項"><title>管制事項・鹿野分隊即時看板</title><link rel="stylesheet" href="./style.css?v=20261208-code-review1"><link rel="stylesheet" href="./extras.css?v=20261208-code-review1"><link rel="stylesheet" href="./dashboard.css?v=listadd1"><link rel="stylesheet" href="./home.css?v=20261208-code-review1"><script type="module" src="./entry.js?v=sync3"></script><link rel="stylesheet" href="./images.css?v=20261208-code-review1">
+<link rel="stylesheet" href="./automation.css?v=20261208-code-review1"><link rel="manifest" href="./manifest.webmanifest?v=20261208-code-review1"><meta name="theme-color" content="#123d55"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="管制事項"><title>管制事項・鹿野分隊即時看板</title><link rel="stylesheet" href="./style.css?v=20261208-code-review1"><link rel="stylesheet" href="./extras.css?v=20261208-code-review1"><link rel="stylesheet" href="./dashboard.css?v=listadd1"><link rel="stylesheet" href="./home.css?v=20261208-code-review1"><script type="module" src="./entry.js?v=ease2"></script><link rel="stylesheet" href="./images.css?v=20261208-code-review1">
 <link rel="stylesheet" href="./originals.css?v=20261208-code-review1"><link rel="stylesheet" href="./workspace.css?v=20261208-code-review1">
 <link rel="stylesheet" href="./duty.css?v=20261208-code-review1">
-<link rel="stylesheet" href="./duty-board.css?v=20261208-code-review1"><link rel="stylesheet" href="./todos-theme.css?v=20261208-code-review1"><link rel="stylesheet" href="./platform-nav.css?v=20261210-platform-navigation1"><link rel="stylesheet" href="./platform-header.css?v=20261208-code-review1"><link rel="stylesheet" href="./urgency.css?v=20261208-code-review1"></head>
+<link rel="stylesheet" href="./duty-board.css?v=20261208-code-review1"><link rel="stylesheet" href="./todos-theme.css?v=20261208-code-review1"><link rel="stylesheet" href="./platform-nav.css?v=20261210-platform-navigation1"><link rel="stylesheet" href="./platform-header.css?v=20261208-code-review1"><link rel="stylesheet" href="./urgency.css?v=20261208-code-review1"><link rel="stylesheet" href="./todo-actions.css?v=ease2"></head>
 <body><main><header class="platform-header"><div><p class="eyebrow">管制事項・鹿野分隊</p><h1>管制事項</h1><p class="sub">交辦事項清單、期限追蹤與交辦情形；鹿野分隊即時狀態請由入口頁進入看板。</p></div><button id="bell" type="button" aria-label="通知" aria-haspopup="dialog" aria-controls="notificationBox">🔔<span id="bellCount" hidden></span></button></header><nav class="platform-nav" aria-label="工作區切換"><a class="back-home" href="./">← 返回入口</a><a class="board-link" href="./?view=duty">鹿野分隊即時看板 ↗</a><a class="board-link" href="./?view=calendar">個人勤休月曆</a><a class="board-link" href="./?view=odis">公文系統 ↗</a><a class="board-link" href="#taskListTitle">管制事項清單 ↓</a><a href="./?view=attendance">差勤系統</a><a id="groupSettingsLink" class="board-link group-settings-link" href="#groupSettingsPanel" aria-controls="groupSettingsPanel" aria-expanded="false">🔄 重新執行／管理已排程群組</a></nav>
 <p id="connectionStatus" class="connection-status" role="status">連線中</p><span id="localShortcut" hidden></span>
 <section id="loginPanel" class="panel login"><h2>登入你的工作清單</h2><p>網站網址可公開分享；待辦資料需要登入後才能讀取。</p>
@@ -22,9 +22,10 @@
 <label>事項內容<textarea required name="task" maxlength="500" rows="3" style="width:100%"></textarea></label>
 <label>承辦人<input name="owner" maxlength="80" placeholder="待確認"></label>
 <label>優先順序<select name="priority"><option value="P1">P1 緊急</option><option value="P2">P2 重要</option><option value="P3" selected>P3 一般</option><option value="P4">P4 低優先</option></select></label>
-<label>截止時間（臺北）<input type="datetime-local" name="due" required style="max-width:100%"></label>
 <small>手動事項會同步至已連線的電腦與手機。</small>
-<div role="alert" id="manualError" class="error"></div>
+<details id="manualOptions"><summary>更多選項 · 優先順序與提醒</summary>
+<label>截止時間（臺北）<input type="datetime-local" name="due" required style="max-width:100%"></label>
+<div role="alert" id="manualError" class="error"></div></details>
 <div class="actions"><button type="button" id="manualCancel" class="secondary">取消</button><button id="manualSave">新增</button></div>
 </form></dialog><section class="dashboard"><p class="eyebrow">管制事項總覽 · 點選卡片查看事項</p><h2>管制事項儀表板</h2><div id="stats" class="stats"></div>
 <p class="muted due-guide">明日與 7 日內到期僅計未完成且尚未逾期的事項。7 日內包含今天至第 7 天。</p></section>
@@ -41,7 +42,7 @@
   </div>
 </details>
 <section class="panel task-list-panel"><div class="task-list-heading"><h2 id="taskListTitle" tabindex="-1">管制事項清單</h2><button type="button" id="manualAdd" hidden>＋ 新增管制事項</button></div><div class="toolbar"><input id="search" type="search" placeholder="搜尋事項、承辦人或來源" aria-label="智慧搜尋待辦">
-<button type="button" class="secondary" id="filtersToggle" aria-expanded="false" aria-controls="moreFilters">篩選 ▾</button><button id="bulkMode" class="secondary" type="button" aria-pressed="false">批量選取</button><button id="refresh" class="secondary">重新整理</button></div><div id="moreFilters" hidden><select id="source" aria-label="來源"><option value="">全部來源</option><option>LINE</option><option value="Email">郵件</option></select>
+<button type="button" class="secondary" id="filtersToggle" aria-expanded="false" aria-controls="moreFilters">篩選 ▾</button><details id="bulkMenu"><summary>更多</summary><button id="bulkMode" class="secondary" type="button" aria-pressed="false">批量選取</button></details><button id="refresh" class="secondary">重新整理</button></div><div id="moreFilters" hidden><select id="source" aria-label="來源"><option value="">全部來源</option><option>LINE</option><option value="Email">郵件</option></select>
 <select id="policyFilter" aria-label="工作分類"><option value="">全部工作分類</option><option value="reply">需要回覆</option><option value="up">自動升級</option><option value="training">訓練及會議</option></select>
 <select id="priority" aria-label="優先級"><option value="">全部優先級</option><option value="P1">P1 緊急</option><option value="P2">P2 重要</option><option value="P3">P3 一般</option><option value="P4">P4 低優先</option><option>待確認</option></select>
 <select id="status" aria-label="期限狀態"><option value="">全部期限</option><option>已逾期</option><option>今天到期</option><option>24小時內到期</option><option>未到期</option><option>明日到期</option><option>7日內到期</option><option>未設定</option></select>
