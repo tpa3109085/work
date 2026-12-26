@@ -168,9 +168,7 @@ function render(){
   ['今日待辦',count('今天到期'),'today'],
   ['明日到期',dueCount('tomorrow'),'tomorrow'],
   ['7 日內到期',dueCount('next7'),'next7'],
-  ['未完成',pending.length,'pending'],
-  ['已完成',all.length-pending.length,'done'],
-  ['待辦總數',all.length,'all']
+  ['未完成',pending.length,'pending']
  ];
  const selected=$('stats').querySelector('[aria-pressed=true]')?.dataset.view;
  $('stats').replaceChildren(...cards.map(([label,value,view])=>{
@@ -193,7 +191,7 @@ function render(){
   $('status').selectedOptions[0]?.textContent,
   $('search').value.trim()?`搜尋：${$('search').value.trim()}`:''
  ].filter(Boolean).join(' · ');
- $('resultCount').textContent=`顯示 ${rows.length} 項 · 共 ${all.length} 項待辦`;
+ $('resultCount').textContent=`顯示 ${rows.length} 項`;
  $('empty').hidden=!!rows.length;
  $('rows').replaceChildren(...rows.map(x=>{
   const row=node('tr',undefined,x.completed?'done':x.deadline.status==='已逾期'?'overdue-row':x.deadline.status==='今天到期'?'today-row':'');row.dataset.todoKey=x.todo_key;const check=node('input',undefined,'check');check.type='checkbox';check.checked=x.completed;check.setAttribute('aria-label','標記完成');

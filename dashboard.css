@@ -7,14 +7,14 @@
 
 .stat-tomorrow{border-top-color:#f59e0b}
 .stat-next7{border-top-color:#3b82f6}
-.dashboard #stats{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin:14px 0 0}
+.dashboard #stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:14px 0 0}
 .dashboard #stats .stat{grid-column:auto;min-width:0;min-height:0;padding:14px 8px;text-align:center}
 .dashboard #stats .stat strong{display:block;font-size:30px;margin:6px 0 0}
 .dashboard .due-guide{font-size:13px;line-height:1.55;margin:12px 0 0}
 @media(max-width:950px){
  .dashboard #stats{grid-template-columns:repeat(6,minmax(0,1fr))}
  .dashboard #stats .stat{grid-column:span 2}
- .dashboard #stats .stat:nth-child(-n+4){grid-column:span 3}
+ .dashboard #stats .stat:nth-child(-n+2){grid-column:span 3}
 }
 @media(max-width:520px){
  .dashboard #stats{gap:8px}
