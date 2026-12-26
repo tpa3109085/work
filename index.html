@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
-<link rel="stylesheet" href="./automation.css?v=20261208-code-review1"><link rel="manifest" href="./manifest.webmanifest?v=20261208-code-review1"><meta name="theme-color" content="#123d55"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="管制事項"><title>管制事項・鹿野分隊即時看板</title><link rel="stylesheet" href="./style.css?v=20261208-code-review1"><link rel="stylesheet" href="./extras.css?v=20261208-code-review1"><link rel="stylesheet" href="./dashboard.css?v=unified7b"><link rel="stylesheet" href="./home.css?v=20261208-code-review1"><script type="module" src="./entry.js?v=unified7b"></script><link rel="stylesheet" href="./images.css?v=20261208-code-review1">
+<link rel="stylesheet" href="./automation.css?v=20261208-code-review1"><link rel="manifest" href="./manifest.webmanifest?v=20261208-code-review1"><meta name="theme-color" content="#123d55"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="管制事項"><title>管制事項・鹿野分隊即時看板</title><link rel="stylesheet" href="./style.css?v=20261208-code-review1"><link rel="stylesheet" href="./extras.css?v=20261208-code-review1"><link rel="stylesheet" href="./dashboard.css?v=priority7"><link rel="stylesheet" href="./home.css?v=20261208-code-review1"><script type="module" src="./entry.js?v=priority7"></script><link rel="stylesheet" href="./images.css?v=20261208-code-review1">
 <link rel="stylesheet" href="./originals.css?v=20261208-code-review1"><link rel="stylesheet" href="./workspace.css?v=20261208-code-review1">
 <link rel="stylesheet" href="./duty.css?v=20261208-code-review1">
 <link rel="stylesheet" href="./duty-board.css?v=20261208-code-review1"><link rel="stylesheet" href="./todos-theme.css?v=20261208-code-review1"><link rel="stylesheet" href="./platform-nav.css?v=20261210-platform-navigation1"><link rel="stylesheet" href="./platform-header.css?v=20261208-code-review1"><link rel="stylesheet" href="./urgency.css?v=20261208-code-review1"></head>
@@ -18,7 +18,7 @@
 <h2 id="manualTitle">新增管制事項</h2>
 <label>事項內容<textarea required name="task" maxlength="500" rows="3" style="width:100%"></textarea></label>
 <label>承辦人<input name="owner" maxlength="80" placeholder="待確認"></label>
-<label>優先順序<select name="priority"><option>P1</option><option>P2</option><option selected>P3</option><option>P4</option></select></label>
+<label>優先順序<select name="priority"><option value="P1">P1 緊急</option><option value="P2">P2 重要</option><option value="P3" selected>P3 一般</option><option value="P4">P4 低優先</option></select></label>
 <label>截止時間（臺北）<input type="datetime-local" name="due" required style="max-width:100%"></label>
 <small>手動事項會同步至已連線的電腦與手機。</small>
 <div role="alert" id="manualError" class="error"></div>
@@ -40,7 +40,7 @@
 <section class="panel task-list-panel"><h2 id="taskListTitle" tabindex="-1">管制事項清單</h2><div class="toolbar"><input id="search" type="search" placeholder="智慧搜尋：例如 LINE 報告，多個關鍵字以空格組合" aria-label="智慧搜尋待辦">
 <select id="source" aria-label="來源"><option value="">全部來源</option><option>LINE</option><option value="Email">郵件</option></select>
 <select id="policyFilter" aria-label="工作分類"><option value="">全部工作分類</option><option value="reply">需要回覆</option><option value="up">自動升級</option><option value="training">訓練及會議</option></select>
-<select id="priority" aria-label="優先級"><option value="">全部優先級</option><option>P1</option><option>P2</option><option>P3</option><option>P4</option><option>待確認</option></select>
+<select id="priority" aria-label="優先級"><option value="">全部優先級</option><option value="P1">P1 緊急</option><option value="P2">P2 重要</option><option value="P3">P3 一般</option><option value="P4">P4 低優先</option><option>待確認</option></select>
 <select id="status" aria-label="期限狀態"><option value="">全部期限</option><option>已逾期</option><option>今天到期</option><option>24小時內到期</option><option>未到期</option><option>明日到期</option><option>7日內到期</option><option>未設定</option></select>
 <select id="completion" aria-label="完成狀態"><option value="pending" selected>未完成</option><option value="">全部進度</option><option value="done">已完成</option></select><select id="sort" aria-label="排序方式"><option value="urgency">急迫事項優先</option><option value="deadline">期限由近到遠</option><option value="priority">優先級優先</option></select><button id="resetFilters" class="secondary filter-reset" type="button">清除篩選</button><button id="bulkMode" class="secondary" type="button" aria-pressed="false">批量選取</button><button id="refresh" class="secondary">重新整理</button></div>
 <details id="noticePanel" hidden><summary>重要公告及參考資訊（不列入待辦）</summary><select id="noticeKind" aria-label="公告分類"><option value="">全部公告</option><option value="P1">重要公告</option><option value="P4">參考資訊</option></select><div id="noticeList"></div></details>

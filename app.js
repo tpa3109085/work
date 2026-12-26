@@ -190,7 +190,9 @@ function render(){
     check.disabled=true;
     try{await updateLinkedKeys(x,key=>cloud.complete(key,check.checked));await load();}catch(e){check.checked=x.completed;$('error').textContent=e.message;}finally{check.disabled=false;}
    });
-   const completed=node('td');completed.append(check);const priority=node('td',x.priority,'priority '+x.priority);
+   const completed=node('td');completed.append(check);const priority=node('td',undefined,'priority '+x.priority);
+   const label={P1:'P1 緊急',P2:'P2 重要',P3:'P3 一般',P4:'P4 低優先'}[x.priority]||'待確認';
+   priority.append(node('span',label,'priority-label'));
   const task=node('td',undefined,'task');const source=original(x);const title=node('button',x.task,'task-title task-link');title.type='button';title.setAttribute('aria-expanded','false');title.addEventListener('click',()=>{source.open=!source.open;title.setAttribute('aria-expanded',String(source.open));});source.addEventListener('toggle',()=>title.setAttribute('aria-expanded',String(source.open)));
   const noteDiv=node('div',x.sources?.length>1?`郵件 + LINE · ${x.sources.map(source=>source.subject).filter(Boolean).join('／')}`:`${x.source_type} · ${x.subject||''}`,'task-note');
   if(x.source_type==='手動'){

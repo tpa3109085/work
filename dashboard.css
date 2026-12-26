@@ -22,3 +22,11 @@
  .dashboard #stats .stat span{font-size:13px}
  .dashboard #stats .stat strong{font-size:24px}
 }
+
+#rows .priority-label{display:inline-block;border-radius:8px;padding:4px 7px;font-size:13px;font-weight:700;line-height:1.5;white-space:nowrap}
+#rows .P1 .priority-label,select:has(option[value="P1"]:checked),option[value="P1"]{color:#a2142c;background-color:#ffe5eb}
+#rows .P2 .priority-label,select:has(option[value="P2"]:checked),option[value="P2"]{color:#974000;background-color:#ffedcf}
+#rows .P3 .priority-label,select:has(option[value="P3"]:checked),option[value="P3"]{color:#164e98;background-color:#e2efff}
+#rows .P4 .priority-label,select:has(option[value="P4"]:checked),option[value="P4"]{color:#405366;background-color:#e9eef3}
+#rows .待確認 .priority-label,#priority:has(option:last-child:checked),#priority option:last-child{color:#703695;background-color:#f2e6ff}
+#priority option:first-child{color:#173247;background-color:white}
