@@ -23,10 +23,12 @@ if (view === 'duty' || location.hash === '#firemisSection') {
     const style = document.createElement('link'); style.rel = 'stylesheet';
     style.href = `./urgency.css?v=${VERSION}`; document.head.append(style);
   }
-  await import(`./app.js?v=corner5`);
+  await import(`./app.js?v=20261227-mobile1`);
 } else {
   // 首頁固定顯示四個入口；工作清單及登入表單只在管制事項頁載入。
   document.body.className = 'home-page';
   document.body.innerHTML = '<main class="home-shell"><div id="homeEntry"></div></main>';
+  const {watchVersion}=await import('./page-update.js?v=20261227-mobile1');
+  watchVersion('home');
   await import(`./home.js?v=20261223-check1`);
 }

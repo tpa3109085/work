@@ -1,3 +1,4 @@
+import {build,watchVersion} from './page-update.js?v=20261227-mobile1';
 import {Cloud} from './api.js?v=20261221-4';
 import config from './config.js?v=20261221-4';
 import {AUTOMATION_KEY,readAutomation,automationIsOld} from './automation.js?v=20261221-p3';
@@ -7,7 +8,8 @@ const $=id=>document.getElementById(id);
 function el(tag,text='',cls=''){const e=document.createElement(tag);e.className=cls;e.textContent=text;return e}
 function add(parent,tag,text,cls){const e=el(tag,text,cls);parent.append(e);return e}
 function link(p,label,target){add(p,'a',label).href=target}
-function button(p,label,fn){const b=add(p,'button',label);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){$('notice').textContent=e.message;alert(e.message)}finally{b.disabled=false}};return b}
+let runningActions=0;
+function button(p,label,fn){const b=add(p,'button',label);b.type='button';b.onclick=async()=>{runningActions++;b.disabled=true;try{await fn()}catch(e){$('notice').textContent=e.message;alert(e.message)}finally{runningActions--;b.disabled=false}};return b}
 function panel(parent,title){const p=add(parent,'section');add(p,'h2',title);return p}
 const labels={running:'執行中',success:'正常',partial:'部分完成',failed:'失敗',review:'待核對',unknown:'無紀錄',waiting:'待執行',retry_wait:'等待重試'};
 function badge(p,s){add(p,'span',labels[s]||s||'待確認','pill '+(s==='failed'?'bad':['partial','review','retry_wait'].includes(s)?'warn':['running','success'].includes(s)?'':'neutral'))}
@@ -63,7 +65,7 @@ $('officeToggle').onclick=async()=>{
  const btn=$('officeToggle'),host=$('office')
  btn.disabled=true
  try{
- if(!office)office=(await import('./office-live.js?v=pets1')).mount(host,automationIsOld)
+ if(!office)office=(await import('./office-live.js?v=mobile1')).mount(host,automationIsOld)
  host.hidden=!host.hidden
  btn.setAttribute('aria-expanded',String(!host.hidden))
  btn.textContent=host.hidden?'開啟動態辦公室':'收合動態辦公室'
@@ -197,3 +199,17 @@ window.addEventListener('storage',e=>{if(cloud&&e.key===cloud.storageKey){receiv
 window.addEventListener('pageshow',e=>{if(e.persisted)load()});
 setInterval(()=>{if(!document.hidden&&!$('review').open&&!document.querySelector('details[open]')&&!$('refresh').disabled&&!document.activeElement.matches('select'))load()},60000);
 load();
+const officeKey='mc-office-after-update';
+try{
+ const saved=JSON.parse(sessionStorage.getItem(officeKey)||'null');
+ sessionStorage.removeItem(officeKey);
+ if(saved?.version===build&&saved.open){
+  await $('officeToggle').onclick();
+  office?.restore(saved);
+ }
+}catch{/* Storage may be unavailable in private browsing. */}
+watchVersion('management',()=>!$('officeToggle').disabled&&!runningActions&&
+ !document.querySelector('details[open],#content input:checked')&&
+ !$('office').shadowRoot?.activeElement?.matches('select'),version=>{
+ sessionStorage.setItem(officeKey,JSON.stringify({version,open:!$('office').hidden,...office?.preferences()}));
+});

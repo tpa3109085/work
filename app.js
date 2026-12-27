@@ -21,7 +21,7 @@ import {applyCrossMatches,updateLinkedKeys} from './cross-match.js?v=steps1';
 const REMOTE_POLL_MS=5000;
 const URGENCY_REFRESH_MS=60000;
 const DATA_REFRESH_MS=120000;
-const APP_BUILD='20261223-check1';
+import {build as APP_BUILD,watchVersion} from './page-update.js?v=20261227-mobile1';
 const $=id=>document.getElementById(id);
 bindGroupSettingsLink($('groupSettingsLink'),$('groupSettingsPanel'));
 prepareImagePanel();
@@ -396,14 +396,6 @@ if(cloud?.session()){load();if(!document.hidden)remote?.refresh();}setInterval((
 async function resumeHomeScreen(){
  refreshUrgentDeadlines();
  if(document.hidden||editing||drafts.size||document.activeElement?.matches('input,textarea'))return;
- try{
-  const response=await fetch('./version.json?from='+APP_BUILD,{cache:'no-store'});
-  if(response.ok){const {version}=await response.json();
-   if(typeof version==='string'&&/^[a-zA-Z0-9-]+$/.test(version)&&version!==APP_BUILD&&sessionStorage.getItem('mc-reloaded-build')!==version){
-    sessionStorage.setItem('mc-reloaded-build',version);const url=new URL(location.href);url.searchParams.set('v',version);location.replace(url.href);return;
-   }
-  }
- }catch{}
  if(cloud?.session())await load();
 }
 window.addEventListener('pageshow',resumeHomeScreen);
@@ -511,3 +503,7 @@ if(!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' i
   finally{pushButton.disabled=false;}
  };
 }
+
+watchVersion('todos',()=>!editing&&!busy&&!drafts.size&&!bulkMode&&!selectedKeys.size&&
+ !$('manualSave').disabled&&!$('remoteGroup')?.value&&!$('search')?.value&&
+ ($('loginPanel').hidden||(!$('email').value&&!$('password').value)));

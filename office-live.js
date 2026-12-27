@@ -257,5 +257,10 @@ $('pause').onclick=()=>{paused=!paused;refresh()}
 mode.onchange=refresh
 document.addEventListener('visibilitychange',refresh)
 new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;refresh()}).observe(host)
-return {update,refresh}
+function restore(saved){
+ if([0,1,2].includes(saved.mode))mode.selectedIndex=saved.mode;
+ paused=!!saved.paused||matchMedia('(prefers-reduced-motion: reduce)').matches;
+ refresh()
+}
+return {update,refresh,restore,preferences:()=>({paused,mode:mode.selectedIndex})}
 }
