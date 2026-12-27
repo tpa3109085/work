@@ -63,7 +63,7 @@ $('officeToggle').onclick=async()=>{
  const btn=$('officeToggle'),host=$('office')
  btn.disabled=true
  try{
- if(!office)office=(await import('./office-live.js?v=ease2')).mount(host,automationIsOld)
+ if(!office)office=(await import('./office-live.js?v=pets1')).mount(host,automationIsOld)
  host.hidden=!host.hidden
  btn.setAttribute('aria-expanded',String(!host.hidden))
  btn.textContent=host.hidden?'開啟動態辦公室':'收合動態辦公室'

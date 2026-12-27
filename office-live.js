@@ -13,7 +13,7 @@ small{width:100%;color:#547080;font-size:13px}em{font-style:normal;font-weight:b
 .running,.success{color:#06755e}.failed,.partial,.review,.retry_wait{color:#bb4327}
 footer{padding:10px 16px;font-size:13px;color:#466175} @media(max-width:820px){main{display:block}strong{width:100%}}
 </style><header><strong>分隊智慧辦公室</strong><select id="mode" aria-label="動畫模式"><option>自動節能</option><option>標準模式</option><option>省電模式</option></select><button id="pause">暫停動畫</button><button id="close">收合</button></header>
-<main><figure><canvas id="cv" width="1060" height="610" aria-label="四個工作站與排程送件員"></canvas><figcaption id="progress" role="status" hidden></figcaption></figure><ul></ul></main>
+<main><figure><canvas id="cv" width="1060" height="610" aria-label="四個工作站、排程送件員、茶水區與貓狗"></canvas><figcaption id="progress" role="status" hidden></figcaption></figure><ul></ul></main>
 <footer id="info"></footer>`
 const $=id=>root.getElementById(id),cv=$('cv'),bg=cv.cloneNode(),fg=cv.getContext('2d');let c=bg.getContext('2d');
 const P=(u,v,z=0)=>[480+u-v,144+(u+v)*.42-z],ink='#213b53',white='#fff',red='#e25439';
@@ -58,7 +58,7 @@ const labels={success:'成功',failed:'失敗',partial:'部分完成',review:'�
 let report,rows=[],timer,t=0,last=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,visible=true,stage=0,from=0,start=-10,old=false
 const time=x=>x&&Number.isFinite(Date.parse(x))?new Date(x).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'時間待確認'
 const today=x=>new Date(x+28800000).toISOString().slice(0,10)
-let position=stops[0],origin=position,rest=null,coffee=false
+let position=stops[0],origin=position,coffee=false
 const bar=[536,207]
 function drink(x,y,elapsed){
  const lift=elapsed<2?0:Math.max(0,Math.sin((elapsed-2)*1.6))
@@ -71,6 +71,87 @@ function drink(x,y,elapsed){
  line(X+i,Y-h-4,X+i+Math.sin(h/3)*3,Y-h-9,'#ffffffcf',2)
  }
 }
+// Each break uses the central aisle and a single place at the counter.
+let visitor=-1,nextVisitor=0,breakAt=0,returnAt=0,readyAt=1.5,round=0
+let visitorPoint=null
+function free(i){
+ if(!report||old)return false
+ if(i===4)return ['running','idle','success'].includes(rows[4][0])&&rows[1][0]==='idle'&&!rows.slice(0,4).some(([s])=>s==='running')
+ return ['idle','success','review'].includes(rows[i][0])
+}
+function breakStep(moving){
+ if(!report||old){visitor=-1;readyAt=t+1.5}
+ if(visitor===4&&moving){visitor=-1;readyAt=t+2}
+ if(visitor<0&&t>=readyAt){
+  for(let n=0;n<5;n++){
+   const i=(nextVisitor+n)%5
+   if(free(i)&&!(i===4&&moving)){
+    visitor=i;nextVisitor=(i+1)%5;breakAt=t;returnAt=t+11;coffee=!!(round++%2);break
+   }
+  }
+ }
+ visitorPoint=null
+ if(visitor<0)return
+ const age=t-breakAt
+ if(!free(visitor))returnAt=Math.min(returnAt,t+Math.max(0,4-age))
+ const portion=Math.min(1,age/4,(returnAt+4-t)/4)
+ if(portion<=0&&age>0){visitor=-1;readyAt=t+1.2;return}
+ const home=visitor===4?stops[stage]:desks[visitor]
+ const side=home[0]<260?226:480
+ const path=visitor===4?[home,[home[0],216],[478,216],bar]:[home,[side,home[1]],[side,216],[478,216],bar]
+ const lengths=path.slice(1).map(([u,v],k)=>Math.hypot(u-path[k][0],v-path[k][1]))
+ let left=portion*lengths.reduce((a,b)=>a+b,0)
+ for(let k=0;k<lengths.length;k++){
+  if(left>lengths[k]&&k+1<lengths.length){left-=lengths[k];continue}
+  const f=left/(lengths[k]||1)
+  visitorPoint=path[k].map((x,j)=>x+f*(path[k+1][j]-x))
+  break
+ }
+}
+function pet(x,y,cat,walk,dir){
+ c.save();c.translate(x,y);c.scale(dir,1)
+ const coat=cat?'#ef963e':'#bd7345',cream='#fff0d7',dark='#472f2c'
+ oval(0,0,28,7,'#29374628')
+ c.translate(0,-Math.abs(walk)*2)
+ const wag=Math.sin(t*(cat?2:6))
+ c.beginPath();c.moveTo(-14,-14);c.quadraticCurveTo(-35,-15+wag*10,-29,-35+wag*6)
+ c.strokeStyle=coat;c.lineWidth=7;c.lineCap='round';c.stroke()
+ oval(-29,-35+wag*6,3.6,4,cream)
+ for(const i of [-1,1]){
+  line(i*10,-12,i*10+i*walk*5,-3,coat,8);oval(i*10+i*walk*5,-3,5,3,cream)
+ }
+ oval(-2,-16,20,12,coat);oval(9,-15,8,10,cream)
+ if(cat)for(let j=0;j<3;j++)line(-13+j*6,-25,-12+j*6,-20,'#bb5e26',3)
+ line(5,-21,19,-20,cat?'#087f77':'#c74632',5);oval(15,-18,3,3,'#ffd857')
+ c.translate(14,-32+Math.sin(t*2))
+ if(cat)for(let i of [-1,1]){
+  poly([[i*16,-3],[i*14,-22],[i*2,-11]],coat)
+  poly([[i*13,-8],[i*13,-17],[i*6,-10]],'#ea8975')
+ }
+ oval(0,0,16,14,cat?coat:cream)
+ if(!cat){
+  oval(-6,-3,8,9,coat)
+  for(let i of [-1,1])oval(i*15,-2+walk*2,6,12,'#7d4933')
+  oval(3,11,4,6,'#ee817a')
+ }
+ oval(2,6,10,6,cream)
+ for(let i of [-1,1]){
+  if((t+(cat?1:0))%4<.22)line(i*6-2,0,i*6+2,0,dark,2)
+  else oval(i*6,0,2.3,3,dark)
+  if(cat)for(let k of [-1,1])line(i*9,6+k,i*20,6+k*4,dark,1)
+ }
+ oval(2,5,3,2,cat?'#b85b58':dark)
+ c.restore()
+}
+function companions(){
+ for(const cat of [true,false]){
+  const phase=(t+(cat?1:5))%(cat?22:18),period=cat?11:9
+  const reverse=phase>=period,f=Math.min(1,(phase%period)/6)
+  const k=reverse?1-f:f,step=f<1?Math.sin(t*12):0
+  const [x,y]=cat?P(244+k*77,158):P(217+k*51,339)
+  pet(x,y,cat,step,reverse?-1:1)
+ }
+}
 let selected=-1
 function showProgress(i){
  selected=i
@@ -80,11 +161,17 @@ function showProgress(i){
  if(i<0)return
  const [status,detail]=rows[i]
  const job=report?.items.find(x=>x.name===['LINE 匯出與分析','','郵件同步與分析','','排程與 AI 佇列'][i])
- output.textContent=[[...names,'背景排程'][i],labels[status],detail,!old&&job?.note].filter(Boolean).join(' · ')
+ const problem=['failed','partial','retry_wait'].includes(status)
+ const cause=problem&&!old&&(job?.note||job?.last_failure_message||'本次回報未附原因，請至管理中心查看流程紀錄。')
+ output.textContent=[[...names,'背景排程'][i],labels[status],detail,cause||(!old&&job?.note)].filter(Boolean).join(' · ')
 }
 cv.onclick=e=>{
  const bounds=cv.getBoundingClientRect(),x=(e.clientX-bounds.left)*cv.width/bounds.width,y=(e.clientY-bounds.top)*cv.height/bounds.height
  let closest=78,index=-1
+ if(visitorPoint){
+  const [u,v]=P(...visitorPoint)
+  if(Math.hypot(x-u,y-v+42)<43){showProgress(selected===visitor?-1:visitor);return}
+ }
  ;[...desks,position].forEach(([u,v],i)=>{
   const [a,b]=P(u,v),distance=Math.hypot(x-a,y-b+(i===4?38:48))
   if(distance<closest){closest=distance;index=i}
@@ -114,8 +201,6 @@ function update(r){
  ul.append(li)})
  showProgress(selected)
  const next=rows.findIndex(([s,d],i)=>i<4&&s==='running'&&before[i]?.[0]!==s)
- const free=r&&!old&&m.b===false&&!m.q&&!rows.some(([s])=>s==='running')
- if(!free&&rest!==null){origin=position;rest=null;start=t;from=(stage+1)%4}
  if(next>=0){origin=position;from=stage===next?(next+3)%4:stage;stage=next;start=t}
  if(!r||old)start=-10
  refresh()
@@ -123,27 +208,19 @@ function update(r){
 function render(){
  const active=rows.slice(0,4).some(x=>x[0]==='running')
  const moving=t-start<2.4&&from!==stage
- const idle=report&&!old&&!moving&&!active&&rows[1][0]==='idle'&&!report.center.q&&rows[4][0]!=='running'
- if(idle&&rest===null){rest=t;origin=stops[stage]}
- const clock=idle?(t-rest)%40:0,phase=clock%20
- coffee=clock>=20
- const walking=idle&&(phase>=3&&phase<7||phase>=15&&phase<19)
- const sipping=idle&&phase>=7&&phase<15
- const fps=mode.selectedIndex===2?10:mode.selectedIndex===1?24:idle?10:!moving&&!active?2:innerWidth<820||rows[1][0]==='running'?10:24
- const hint=(paused?'動畫已暫停':fps+' FPS 上限')+'　·　'+(report?'回報 '+time(report.reported_at):'尚無有效回報')+'　·　送件表示工作站開始執行，僅顯示狀態。'
+ breakStep(moving)
+ const idle=!!report&&!old
+ const fps=mode.selectedIndex===2?10:mode.selectedIndex===1?24:!idle?2:innerWidth<820||!active||rows[1][0]==='running'?10:24
+ const hint=(paused?'動畫已暫停':fps+' FPS 上限')+'　·　'+(report?'回報 '+time(report.reported_at):'尚無有效回報')+'　·　點人物可看進度。茶歇和寵物活動不影響排程。'
  if($('info').textContent!==hint)$('info').textContent=hint
  const a=origin,b=stops[stage],s=moving?(t-start)/2.4:1,color='#e55836',e=['','','件']
  c=fg;c.drawImage(bg,0,0)
 let runner=[a[0]+(b[0]-a[0])*s,a[1]+(b[1]-a[1])*s];
-if(idle){
- const k=Math.max(0,Math.min(1,(Math.min(phase-3,19-phase))/4))
- runner=origin.map((v,i)=>v+(bar[i]-v)*k)
-}
-position=runner;
+position=visitor===4&&visitorPoint?visitorPoint:runner;
 [...desks,runner].map(([u,v],i)=>({u,v,i})).sort((a,b)=>a.u+a.v-b.u-b.v).forEach(({u,v,i})=>{
 let [x,y]=P(u,v),on=rows[i][0]==='running',beat=Math.sin(t*13);
-if(i===4){rect(x-33,y+10,66,20,8,rows[4][0]==="running"?"#077966":ink);txt(x,y+25,sipping?(coffee?"喝咖啡":"泡茶"):"排程",white,13);human(x,y,4,moving||walking?beat:0,moving?beat:rows[4][0]==="running"?Math.sin(t*2):0,idle?(phase<15?1:-1):b[0]-b[1]>a[0]-a[1]?1:-1);if(sipping)drink(x,y,phase-7);if(moving){rect(x-16,y-43,32,23,3,color);rect(x-12,y-47,25,6,1,white);txt(x,y-26,e[2],white,13)}return}
-oval(x,y+4,91,28,'#59472d21');rect(x-34,y-71,45,54,12,'#45647a');human(x-8,y-12+(on?beat*1.7:0),i,0,on?beat:0);
+if(i===4){if(visitor===4)return;rect(x-33,y+10,66,20,8,on?'#077966':ink);txt(x,y+25,'排程',white,13);human(x,y,4,moving?beat:0,moving?beat:0,b[0]-b[1]>a[0]-a[1]?1:-1);if(moving){rect(x-16,y-43,32,23,3,color);rect(x-12,y-47,25,6,1,white);txt(x,y-26,e[2],white,13)}return}
+oval(x,y+4,91,28,'#59472d21');rect(x-34,y-71,45,54,12,'#45647a');if(visitor!==i)human(x-8,y-12+(on?beat*1.7:0),i,0,on?beat:0);
 for(let j of [-53,48])box(u+j,v+15,0,8,28,39,ink,'#536778',ink);
 box(u-61,v+6,38,122,47,8,'#ffcf91','#cb8b55','#a9693e');
 box(u-3,v+16,46,31,12,2,ink,'#617e91',ink);
@@ -154,7 +231,18 @@ if(on){for(let j=0;j<3;j++){let h=6+Math.sin(t*8+j)*4;rect(x+39+j*6,y-70-h,4,h,2
 if(i===0)c.translate(-83,-16);rect(x-47,y+33,94,28,10,on?'#087c70':ink);txt(x,y+52,names[i],white,15);if(i===0)c.translate(83,16);
 });
 
- return idle||moving||active||rows[4][0]==='running'?fps:0
+ companions()
+ if(visitorPoint){
+  const [x,y]=P(...visitorPoint),sipping=t>=breakAt+4&&t<returnAt
+  human(x,y,visitor,sipping?0:Math.sin(t*13),0,t<returnAt?1:-1)
+  if(sipping){
+   drink(x,y,t-breakAt-4)
+   const name=[...names,'排程'][visitor]
+   rect(x-63,y+10,126,23,9,'#176553')
+   txt(x,y+26,name+' · '+(coffee?'喝咖啡':'泡茶'),white,13)
+  }
+ }
+ return idle?fps:0
 }
 function refresh(){
  clearTimeout(timer);last=performance.now()
