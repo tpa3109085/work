@@ -1,6 +1,6 @@
 // 入口分流：預設顯示卡片入口；?view=todos 進管制事項；?view=duty 進即時看板；?view=odis 進公文系統
 const VERSION = '20261215-cloudpolicy3';
-const CALENDAR_VERSION = '20261215-people1';
+const CALENDAR_VERSION = 'mobile5';
 const ODIS_VERSION = '20261211-remove-birthdays1';
 const params = new URLSearchParams(location.search);
 const view = params.get('view');
@@ -23,7 +23,7 @@ if (view === 'duty' || location.hash === '#firemisSection') {
     const style = document.createElement('link'); style.rel = 'stylesheet';
     style.href = `./urgency.css?v=${VERSION}`; document.head.append(style);
   }
-  await import(`./app.js?v=ease2`);
+  await import(`./app.js?v=corner5`);
 } else {
   // 首頁固定顯示四個入口；工作清單及登入表單只在管制事項頁載入。
   document.body.className = 'home-page';

@@ -4,3 +4,12 @@
 #manualOptions label,#manualOptions small{display:block;margin:8px 0}
 #connectionStatus[data-status=connected]{font-size:0;padding:0;border:0;background:none;line-height:1;width:14px;min-width:0}
 #connectionStatus[data-status=connected]::before{content:'';display:inline-block;width:11px;height:11px;background:#11835d;border-radius:50%;box-shadow:0 0 0 3px #e0f5ea}
+
+.todos-page .platform-header>#connectionStatus[data-status=connected]{
+ position:absolute;right:70px;top:16px;height:44px;display:grid;place-items:center;margin:0
+}
+.todos-page .platform-header:has(#connectionStatus)>div:first-child{padding-right:88px}
+body:has(#workspace[hidden]) .platform-header>#connectionStatus{display:none!important}
+@media(max-width:600px){
+ .todos-page .platform-header>#connectionStatus[data-status=connected]{right:64px;top:10px}
+}

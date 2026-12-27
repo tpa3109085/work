@@ -7,7 +7,7 @@ const PERSON_ID_PREFIX='person-1';
 document.title='個人勤休月曆｜MessageControl';
 document.body.className='calendar-page';
 for(const link of document.querySelectorAll('link[rel=stylesheet]'))link.remove();
-const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href='./duty-calendar.css?v=20261214-salary1';document.head.append(sheet);
+const sheet=document.createElement('link');sheet.rel='stylesheet';sheet.href='./duty-calendar.css?v=mobile5';document.head.append(sheet);
 const navigationSheet=document.createElement('link');navigationSheet.rel='stylesheet';navigationSheet.href='./platform-nav.css?v=20261208-code-review1';document.head.append(navigationSheet);
 const headerSheet=document.createElement('link');headerSheet.rel='stylesheet';headerSheet.href='./platform-header.css?v=20261208-code-review1';document.head.append(headerSheet);
 document.body.innerHTML="<header class=\"platform-header\"><div><p class=\"eyebrow\">個人排班 · 勤2休2</p><h1>個人勤休月曆</h1><p class=\"sub\">多人排班、勤二休二月曆、個別日期調整、超勤時數與金額試算，以及 PNG 匯出。</p></div></header><nav class=\"calendar-nav platform-nav\" aria-label=\"工作區切換\"><a class=\"home\" href=\"./\">入口首頁</a><a href=\"./?view=todos\">管制事項</a><a href=\"./?view=duty\">分隊即時看板</a><a href=\"./?view=attendance\">差勤系統</a><a href=\"./?view=odis\">公文系統</a></nav>\n<main><p class=\"calendar-storage-note\">本機整合版：設定與月曆儲存在目前瀏覽器，與原網站的儲存空間分開；不會自動同步原網站的個人修改。</p>\n<section class=\"panel people\" aria-label=\"人員管理\">\n<div class=\"people-controls\">\n<label>目前人員<select id=\"peopleSelect\"></select></label>\n<button type=\"button\" class=\"primary\" id=\"addPerson\">新增人員</button>\n<button type=\"button\" id=\"renamePerson\">更改名稱</button>\n</div>\n<p class=\"muted\"><small>各人員的設定和月曆分開保存於此瀏覽器。</small></p>\n<p id=\"peopleStatus\" role=\"status\" hidden></p>\n</section>\n<section class=\"panel controls\" aria-label=\"超勤試算\">\n<div class=\"bar\"><h2>超勤試算</h2><div class=\"actions\"><button id=\"prev\">上月</button><input type=\"month\" id=\"month\" class=\"monthpick\" aria-label=\"選擇年月\" min=\"1912-01\" max=\"9999-12\" required><button id=\"next\">下月</button></div></div>\n<form id=\"settings\">\n<div class=\"topinputs basic-settings\">\n<label>休息時間（小時）<input name=\"restHours\" type=\"number\" min=\"4\" max=\"24\" step=\"any\" required><small class=\"muted\">一般勤務預扣 4 小時，可按日期調整。</small></label>\n\n<label>每月超勤費上限（元）<input name=\"cap\" type=\"number\" min=\"0\" max=\"100000000\" step=\"0.01\"></label>\n<button class=\"primary apply\">套用試算</button>\n</div>\n<fieldset class=\"salary-settings\">\n<legend>公務人員（消防）超勤時薪</legend><div class=\"pay-lookup\"><label>試算方式<select id=\"payMode\"><option value=\"amount\">輸入本俸金額，自動算加給</option><option value=\"auto\">輸入俸點，自動查表</option><option value=\"manual\">手動輸入所有金額</option></select></label><div id=\"payLookupFields\" class=\"pay-lookup-fields\" hidden><label>點數種類<select id=\"pointType\"><option value=\"police\">消防／警察薪俸額</option><option value=\"civil\">一般公務人員俸點</option></select></label><label id=\"pointsLabel\">薪俸點數<input id=\"payPoints\" type=\"number\" min=\"1\" max=\"800\" step=\"1\" list=\"payPointOptions\" placeholder=\"例如：500\"><datalist id=\"payPointOptions\"></datalist></label><label>本職核定官階<select id=\"fireGrade\"><option value=\"\">請選擇核定官階</option></select></label><div class=\"salary-rate\">適用待遇表<output id=\"payScheme\"></output></div><label class=\"pay-supervisor\"><input id=\"isSupervisor\" type=\"checkbox\">領有主管職務加給</label></div><p id=\"payLookupMessage\" class=\"muted\" role=\"status\">俸額與專業加給需分別依點數、本職核定官階帶入；同一俸點可能有不同官階。</p><details class=\"pay-source\"><summary>待遇表來源與適用說明</summary><p>依月曆月份自動選表。115 年 7 月起專業加給及符合資格的主管職務加給各調增 2,000 元。116 年待遇表尚未納入。</p><p>警消薪俸額 500 與一般公務俸點 610 對應相同月支薪俸；請依薪資單所列欄位選擇。</p><p><a id=\"paySalarySource\" target=\"_blank\" rel=\"noopener noreferrer\">俸額表</a> · <a id=\"payProfessionalSource\" target=\"_blank\" rel=\"noopener noreferrer\">專業加給表（二）</a> · <a id=\"paySupervisorSource\" target=\"_blank\" rel=\"noopener noreferrer\">警消主管加給表</a> · <a id=\"payAnnouncement\" target=\"_blank\" rel=\"noopener noreferrer\">調整公告</a></p><p>本項只帶入原有超勤試算使用的薪俸、專業及主管加給；特殊補足差額或其他核定情形可切換手動金額。</p></details></div>\n<div class=\"salary-inputs\">\n<label>本俸／月支薪俸（元）<input id=\"salary\" name=\"salary\" type=\"number\" min=\"0\" max=\"10000000\" step=\"1\"></label>\n<label>每月專業加給（元）<input id=\"professional\" name=\"professional\" type=\"number\" min=\"0\" max=\"10000000\" step=\"1\"></label>\n<label>每月主管職務加給（元）<input id=\"supervisor\" name=\"supervisor\" type=\"number\" min=\"0\" max=\"10000000\" step=\"1\" placeholder=\"未支領可留空\"></label>\n<div class=\"salary-rate\"><span>每小時支給基準</span><output id=\"salaryRate\" for=\"salary professional supervisor\"></output></div>\n</div>\n<p class=\"muted\"><small>月支薪俸與適用加給合計 ÷ 240，四捨五入至元。 <a href=\"https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=S0030020&amp;flno=4\" target=\"_blank\" rel=\"noopener\">查閱支給辦法第 4 條</a></small></p>\n</fieldset>\n<details><summary>輪班起始日與當月正常工時</summary>\n<div class=\"topinputs\">\n<label>第一天勤務<input name=\"anchor\" type=\"date\" min=\"1912-01-01\" max=\"9999-12-31\" required></label>\n<label>當月正常辦公日數<input name=\"days\" type=\"number\" min=\"0\" max=\"31\" step=\"1\" aria-describedby=\"officeSource\" placeholder=\"留空自動帶入\"><small id=\"officeSource\" class=\"muted\"></small></label>\n<label>請領時數口徑<select name=\"claim\"><option value=\"ceil\">原表：整小時進位</option><option value=\"exact\">依金額換算，保留小數</option></select></label>\n</div>\n<div class=\"actions\"><button class=\"primary\">套用設定</button></div>\n</details>\n<p id=\"settingsMessage\" role=\"status\"></p>\n</form>\n<div class=\"targets\" id=\"targets\" aria-live=\"polite\"></div>\n</section>\n<section class=\"summary\" id=\"summary\" aria-label=\"月度摘要\"></section>\n\n<div class=\"layout\">\n<section class=\"panel calendar\">\n<div class=\"bar\"><h2 id=\"monthTitle\"></h2><button class=\"primary\" id=\"exportPng\" type=\"button\">匯出 PNG</button></div>\n<p id=\"exportStatus\" role=\"status\" hidden></p>\n<div class=\"grid\" id=\"grid\"></div>\n<div class=\"legend\"><span class=\"tag duty\">上班</span><span class=\"tag\">輪休</span><span class=\"tag credit\">假別計入工時</span><span class=\"tag custom\">外宿／個別調整</span></div>\n<p class=\"muted\"><small>點選日期檢視或調整。上班時數歸排班日期，跨月採同一口徑。</small></p>\n<div class=\"calc\" id=\"breakdown\"></div>\n<details><summary>工時定義與資料來源</summary>\n<p>正常工時會依人事行政總處政府行政機關辦公日曆自動帶入，每個辦公日計 8 小時。內建民國 106 至 116 年資料。欄位填入數字可套用單位核定的辦公日數，清空後即恢復自動。</p>\n<p>勤2休2自所選日期的第一天勤務起循環。勤務日指一班的開始日。排班工時扣除可扣計的休息，再加上單位核定可計入的工時。月超勤以計入工時減月正常工時，最低為零。</p>\n<p id=\"sampleNote\" hidden>範例 12 月的勤2休2循環從 12/2 起算，12/1、12/4、12/5 為輪休。原表的個別日期紀錄優先套用。原表以 168 小時為正常工時，官方辦公日曆為 22 日、176 小時。若要依原表口徑試算，可手動填入 21 日。</p>\n<p>「補」計入 12 小時，「休、公、差、事、病、喪」各計入 8 小時。輪休為 0 小時。</p>\n<p>外宿按當日下班時間計入上班工時。外16、外17、外18、外19、外20 分別計入 8、9、10、11、12 小時。</p>\n<p>一般勤務以 24 小時扣除休息時間。預設扣 4 小時，計入 20 小時；當日休息改為 5 小時時，計入 19 小時。核定異動可直接輸入計入時數。金額為估算，以單位核定為準。</p>\n<p><a href=\"https://www.nfa.gov.tw/cht/index.php?article_id=13275&code=list&flag=detail&ids=1648\" target=\"_blank\" rel=\"noopener\">消防署勤休實施要點</a> · <a href=\"https://www.nfa.gov.tw/pro/index.php?article_id=13799&code=list&flag=detail&ids=115\" target=\"_blank\" rel=\"noopener\">消防署超勤加班費核發要點</a> · <a href=\"https://data.gov.tw/dataset/14718\" target=\"_blank\" rel=\"noopener\">人事行政總處辦公日曆</a></p></details>\n</section>\n\n</div>\n</main>\n<dialog id=\"personEditor\" aria-labelledby=\"personTitle\">\n<h2 id=\"personTitle\"></h2>\n<form id=\"personForm\">\n<label>姓名或代號<input name=\"name\" maxlength=\"40\" required autocomplete=\"off\"></label>\n<label id=\"personAnchor\">第一天勤務<input name=\"anchor\" type=\"date\" min=\"1912-01-01\" max=\"9999-12-31\" required></label>\n<p id=\"personMessage\" class=\"error\" role=\"status\"></p>\n<div class=\"actions\"><button class=\"primary\" id=\"savePerson\">儲存</button><button type=\"button\" id=\"cancelPerson\">取消</button></div>\n</form>\n</dialog>\n<dialog id=\"editor\"><h2 id=\"dateTitle\"></h2><form id=\"adjust\">\n<label>當日類型<select name=\"type\"><option value=\"duty\">上班</option><option value=\"off\">輪休</option><option value=\"comp\">補 · 12 小時</option><option value=\"leave\">休 · 8 小時</option><option value=\"official\">公 · 8 小時</option><option value=\"trip\">差 · 8 小時</option><option value=\"personal\">事 · 8 小時</option><option value=\"sick\">病 · 8 小時</option><option value=\"bereavement\">喪 · 8 小時</option><option value=\"credit\">其他核定計入</option><optgroup label=\"外宿\" id=\"overnightOptions\"></optgroup><option value=\"custom\">個別調整</option></select></label>\n<div id=\"dutyFields\">\n<label>當日休息時間（小時）<input name=\"restHours\" type=\"number\" min=\"4\" max=\"24\" step=\"any\" required><small class=\"muted\">至少 4 小時。</small></label></div>\n<p id=\"fixedHours\" role=\"status\"></p>\n<div id=\"minutesField\"><label id=\"hoursLabel\">計入工時（小時）</label><input id=\"manualHours\" name=\"hours\" type=\"number\" min=\"0\" max=\"24\" step=\"0.000001\" aria-labelledby=\"hoursLabel\"></div>\n<label>原表標記／備註<input maxlength=\"60\" name=\"note\"></label>\n<p id=\"adjustMessage\" role=\"status\" class=\"error\"></p>\n<div class=\"actions\"><button class=\"primary\">儲存日期</button><button type=\"button\" id=\"clear\">恢復勤2休2</button><button type=\"button\" id=\"close\">關閉</button></div>\n</form></dialog>";
@@ -203,6 +203,13 @@ function changeRoster(restore){
 }
 removePerson.onclick=()=>changeRoster(false);
 restorePerson.onclick=()=>changeRoster(true);
+const phoneLayout=matchMedia('(max-width:760px)');
+function updatePersonMode(){
+  const select=$('peopleSelect');
+  select.disabled=phoneLayout.matches&&select.options.length===1;
+  select.closest('.people-controls').classList.toggle('single-person',select.disabled);
+}
+phoneLayout.addEventListener('change',updatePersonMode);
 function fillPeople() {
   const select=$('peopleSelect');
   select.replaceChildren();
@@ -213,6 +220,7 @@ function fillPeople() {
     select.append(option);
   }
   select.value=directory.activeId;
+  updatePersonMode();
   removePerson.disabled=select.options.length<2;
   removePerson.title=removePerson.disabled?'至少保留一位人員，請先新增人員':'移除目前選取的人員';
   restorePerson.hidden=!Object.keys(directory.removed||{}).length;
@@ -413,7 +421,20 @@ function monthView() {
   });
   return {title:'民國 '+(year-1911)+' 年 '+number+' 月',firstDay,days};
 }
+let exportId=0,previewUrl;
+function resetExport(){
+  exportId++;
+  $('exportPng').disabled=false;
+  $('exportStatus').hidden=true;
+  $('exportStatus').replaceChildren();
+  if(previewUrl){
+    const old=previewUrl;
+    previewUrl=null;
+    setTimeout(()=>URL.revokeObjectURL(old),30000);
+  }
+}
 function render() {
+  resetExport();
   const {title,firstDay,days}=monthView();
   $('month').value = month;
   $('monthTitle').textContent = title;
@@ -537,9 +558,16 @@ function makeMonthImage(view, person) {
 }
 $('exportPng').onclick=()=>{
   const button=$('exportPng'), status=$('exportStatus');
+  resetExport();
+  const id=exportId;
   button.disabled=true;
-  status.hidden=true;
+  status.hidden=false;
+  status.textContent='正在產生 PNG…';
+  const timer=setTimeout(()=>{
+    if(id===exportId){finish('圖片產生逾時，請再試一次。',true);exportId++;}
+  },15000);
   function finish(message,isError=false) {
+    clearTimeout(timer);
     status.textContent=message;
     status.className=isError?'error':'saved';
     status.hidden=false;
@@ -547,23 +575,33 @@ $('exportPng').onclick=()=>{
   }
   try {
     const person=state.name;
-    const safeName=person.replace(/[<>:"/\|?*]/g,'_');
+    const safeName=person.replace(/[\\\x00-\x1f]/g,'_').replace(/[<>:"/\|?*]/g,'_');
     const filename=safeName+'_'+month+'_排班.png';
     makeMonthImage(monthView(),person).toBlob(blob=>{
-      if (!blob) {
+      if(id!==exportId)return;
+      if (!blob || !blob.size || blob.type!=='image/png') {
         finish('圖片產生失敗，請再試一次。',true);
         return;
       }
       try {
-        const url=URL.createObjectURL(blob);
+        const url=previewUrl=URL.createObjectURL(blob);
         const link=document.createElement('a');
         link.href=url;
         link.download=filename;
+        const preview=document.createElement('a');
+        preview.href=url;
+        preview.target='_blank';
+        preview.rel='noopener';
+        preview.textContent='開啟圖片';
         document.body.append(link);
-        link.click();
-        link.remove();
-        setTimeout(()=>URL.revokeObjectURL(url),30000);
-        finish('已送出 PNG 下載。');
+        try{
+          link.click();
+          finish('已送出 PNG 下載。');
+        }catch{
+          finish('下載未啟動，請開啟圖片後儲存。',true);
+        }finally{link.remove();}
+        status.append(' ',preview);
+        if(matchMedia('(max-width:760px)').matches)status.append('，可長按儲存。');
       } catch {
         finish('無法下載圖片，請再試一次。',true);
       }

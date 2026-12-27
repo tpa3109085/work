@@ -46,7 +46,16 @@ new MutationObserver(()=>{
  if(savedMessage.textContent)savedTimer=setTimeout(()=>savedMessage.textContent='',3500);
 }).observe(savedMessage,{childList:true});
 const syncDot=$('connectionStatus');
-new MutationObserver(()=>{syncDot.title=syncDot.textContent}).observe(syncDot,{childList:true});
+const statusSlot=document.createComment('sync messages');
+syncDot.before(statusSlot);
+function positionSyncStatus(){
+ syncDot.title=syncDot.textContent;
+ if(syncDot.dataset.status==='connected'){
+  if(syncDot.nextElementSibling!==$('bell'))$('bell').before(syncDot);
+ }else if(syncDot.previousSibling!==statusSlot)statusSlot.after(syncDot);
+}
+new MutationObserver(positionSyncStatus).observe(syncDot,{childList:true,attributes:true,attributeFilter:['data-status']});
+positionSyncStatus();
 const bulkButton=$('bulkMode');
 new MutationObserver(()=>{
  $('bulkMenu').open=bulkMode;

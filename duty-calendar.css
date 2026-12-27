@@ -326,3 +326,12 @@ dialog::backdrop { background: #13223599; }
  .salary-settings .pay-lookup {margin-bottom:12px}
  .salary-settings label {min-width:0}
 }
+
+#exportStatus a{display:inline-block;padding:10px 4px;color:#185989;text-decoration:underline}
+@media(max-width:760px){
+ .people-controls.single-person #deletePerson{display:none}
+ .people-controls.single-person select:disabled{appearance:none;opacity:1;color:inherit;-webkit-text-fill-color:currentColor;background:#f2f6fa}
+ .people-controls label,.people-controls select{min-width:0}
+ .people-controls button,.calendar .bar button{min-height:44px}
+ .people-controls.single-person button:not([hidden]){flex:1 1 auto}
+}
